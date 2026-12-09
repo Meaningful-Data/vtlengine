@@ -39,7 +39,20 @@ def _value_in_pair(value: Optional[Any], a_ref: str, b_ref: str) -> str:
     return f"{_sql_literal(value)} IN ({a_ref}, {b_ref})"
 
 
-def _enumerated_case(rule: ViralPropagationRule, a_ref: str, b_ref: str) -> str:
+def _case_sql(whens: List[str], default: str, typed_ref: Optional[str]) -> str:
+    """CASE over the WHEN clauses, or the default alone when there are none. With typed_ref,
+    a WHEN that is never taken gives the CASE the type of that value, to which the literal
+    results are cast: the lambda of list_reduce must return the type of its list."""
+    if typed_ref is not None:
+        whens = [f"WHEN FALSE THEN {typed_ref}", *whens]
+    if not whens:
+        return default
+    return "CASE " + " ".join(whens) + f" ELSE {default} END"
+
+
+def _enumerated_case(
+    rule: ViralPropagationRule, a_ref: str, b_ref: str, typed_ref: Optional[str] = None
+) -> str:
     """A CASE expr: binary clauses first, then unary, then default.
 
     Assumes the two values of a binary clause are distinct (guaranteed by the grammar +
@@ -58,10 +71,7 @@ def _enumerated_case(rule: ViralPropagationRule, a_ref: str, b_ref: str) -> str:
     for clause in unary:
         cond = _value_in_pair(clause["values"][0], a_ref, b_ref)
         whens.append(f"WHEN {cond} THEN {_sql_literal(clause['result'])}")
-    default = _sql_literal(rule.default_value)
-    if not whens:
-        return default
-    return "CASE " + " ".join(whens) + f" ELSE {default} END"
+    return _case_sql(whens, _sql_literal(rule.default_value), typed_ref)
 
 
 def _enumerated_single_case(rule: ViralPropagationRule, ref: str) -> str:
@@ -77,10 +87,7 @@ def _enumerated_single_case(rule: ViralPropagationRule, ref: str) -> str:
         value = clause["values"][0]
         cond = f"{ref} IS NULL" if value is None else f"{ref} = {_sql_literal(value)}"
         whens.append(f"WHEN {cond} THEN {_sql_literal(clause['result'])}")
-    default = _sql_literal(rule.default_value)
-    if not whens:
-        return default
-    return "CASE " + " ".join(whens) + f" ELSE {default} END"
+    return _case_sql(whens, _sql_literal(rule.default_value), ref)
 
 
 def vp_pair_sql(rule: ViralPropagationRule, a_ref: str, b_ref: str) -> str:
@@ -110,12 +117,12 @@ def _enumerated_group_sql(rule: ViralPropagationRule, lst: str) -> str:
     # the values, as for two or more, where a rule written with String literals on a Date
     # would otherwise mix two types in the CASE (issue #1354)
     first = f"({lst})[1]"
-    single = f"list_reduce([{first}, {first}], (acc, x) -> {_enumerated_single_case(rule, 'x')})"
-    pair = _enumerated_case(rule, "acc", "x")
+    single = f"list_reduce([{first}, {first}], lambda acc, x: {_enumerated_single_case(rule, 'x')})"
+    pair = _enumerated_case(rule, "acc", "x", "acc")
     return (
         f"CASE WHEN len({lst}) = 0 THEN NULL "
         f"WHEN len({lst}) = 1 THEN {single} "
-        f"ELSE list_reduce({lst}, (acc, x) -> {pair}) END"
+        f"ELSE list_reduce({lst}, lambda acc, x: {pair}) END"
     )
 
 

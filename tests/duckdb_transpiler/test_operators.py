@@ -246,7 +246,7 @@ class TestGlobalRegistry:
             (
                 ROUND,
                 ('"x"', "2"),
-                'vtl_round_sig(ROUND(CAST("x" AS DOUBLE), COALESCE(CAST(2 AS INTEGER), 0)), 15)',
+                'vtl_round_sig(vtl_round(CAST("x" AS DOUBLE), COALESCE(CAST(2 AS INTEGER), 0)), 15)',
             ),
             (
                 TRUNC,
