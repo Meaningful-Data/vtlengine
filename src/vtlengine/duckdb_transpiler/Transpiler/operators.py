@@ -352,7 +352,7 @@ def _create_default_registry() -> OperatorRegistry:
 
         return gen
 
-    for _tok, _fn in [(tokens.ROUND, "ROUND"), (tokens.TRUNC, "TRUNC")]:
+    for _tok, _fn in [(tokens.ROUND, "vtl_round"), (tokens.TRUNC, "TRUNC")]:
         ops.register_custom(
             _tok,
             SQLOperator(

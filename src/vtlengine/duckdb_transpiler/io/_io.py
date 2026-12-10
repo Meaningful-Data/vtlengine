@@ -232,7 +232,7 @@ def _detect_csv_format(
             pass
 
     try:
-        sniff_result = conn.sql(
+        sniff_result = conn.execute(
             f'SELECT "Delimiter", "Quote", "Escape" FROM sniff_csv(\'{csv_path}\')'
         ).fetchone()
     except duckdb.Error:

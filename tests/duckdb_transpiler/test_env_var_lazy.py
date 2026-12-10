@@ -90,7 +90,8 @@ def test_configure_duckdb_connection_applies_post_import_env() -> None:
 
 
 def test_create_configured_connection_applies_the_same_settings() -> None:
-    """The settings given to duckdb.connect are those configure_duckdb_connection sets."""
+    """The settings given to duckdb.connect are those configure_duckdb_connection sets, as
+    duckdb_settings() lists them: DuckDB 2 takes enable_object_cache but no longer lists it."""
     env = {"VTL_MEMORY_LIMIT": "2GB", "VTL_THREADS": "3", "VTL_MAX_TEMP_DIRECTORY_SIZE": "10GB"}
     with mock.patch.dict(os.environ, env, clear=False):
         names = list(cfg._connection_settings())
@@ -104,9 +105,13 @@ def test_create_configured_connection_applies_the_same_settings() -> None:
             cfg.configure_duckdb_connection(configured)
             settings = opened.execute(query).fetchall()
             assert settings == configured.execute(query).fetchall()
+            listed = {
+                row[0] for row in opened.execute("SELECT name FROM duckdb_settings()").fetchall()
+            }
         finally:
             opened.close()
             configured.close()
 
-    assert len(settings) == len(names) == 8
+    assert len(names) == 8
+    assert [name for name, _ in settings] == sorted(name for name in names if name in listed)
     assert dict(settings)["threads"] == "3"

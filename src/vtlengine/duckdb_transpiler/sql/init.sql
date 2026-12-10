@@ -463,6 +463,16 @@ CREATE OR REPLACE MACRO vtl_round_sig(x, digits) AS (
     END
 );
 
+-- round(x, d) as the pandas engine computes it (Round.at_digits): x scaled by 10^d, made
+-- whole half away from zero and scaled back, so 2.65 rounds to 2.7. More than 300 digits,
+-- whose 10^d a Number cannot hold, round the exact value. DuckDB 2 rounds the exact value of
+-- x for any d, 2.65 to 2.6. x is read twice, as the macro is copied wherever it is nested.
+CREATE OR REPLACE MACRO vtl_round(x, d) AS (
+    CASE WHEN abs(d) > 300 THEN ROUND(x, d)
+         ELSE ROUND(x * POWER(10.0, d)) / POWER(10.0, d)
+    END
+);
+
 -- Modulo whose remainder takes the sign of the divisor, as in the pandas engine
 -- (mod(5, -2) is -1), and which gives the dividend back for a zero divisor
 -- (mod(9, 0) is 9). DuckDB's % gives the remainder the sign of the dividend,

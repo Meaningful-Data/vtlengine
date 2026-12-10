@@ -756,9 +756,9 @@ class TestParameterizedOperations:
 
         expected_sql = (
             'SELECT "Id_1", '
-            'vtl_round_sig(ROUND(CAST("Me_1" AS DOUBLE), COALESCE(CAST(2 AS INTEGER), 0)), 15) '
+            'vtl_round_sig(vtl_round(CAST("Me_1" AS DOUBLE), COALESCE(CAST(2 AS INTEGER), 0)), 15) '
             'AS "Me_1", '
-            'vtl_round_sig(ROUND(CAST("Me_2" AS DOUBLE), COALESCE(CAST(2 AS INTEGER), 0)), 15) '
+            'vtl_round_sig(vtl_round(CAST("Me_2" AS DOUBLE), COALESCE(CAST(2 AS INTEGER), 0)), 15) '
             'AS "Me_2" FROM "DS_1"'
         )
         assert_sql_equal(sql, expected_sql)

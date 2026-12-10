@@ -111,10 +111,18 @@ def configure_duckdb_connection(conn: duckdb.DuckDBPyConnection) -> None:
     - Disable the CTE filter pusher: a MATERIALIZED CTE holds an operand that must be computed
         over all its data points, so an operation failing at a data point that a later filter
         drops still raises its error, as in the pandas engine.
+    - On DuckDB 2, disable the statistics propagation too: it leaves out an operation that the
+        statistics of the data prove unused, such as one before a filter that keeps nothing, in
+        a branch never taken or giving a Measure a later keep drops, which then does not raise
+        its error.
     """
     _set(conn, _connection_settings())
     _register_python_functions(conn)
 
+
+_DISABLED_OPTIMIZERS = "cte_filter_pusher" + (
+    ",statistics_propagation" if int(duckdb.__version__.split(".")[0]) >= 2 else ""
+)
 
 # Settings that only an open connection takes: DuckDB 1.4 refuses them in duckdb.connect
 _SESSION_SETTINGS = ("max_expression_depth",)
@@ -131,7 +139,7 @@ def _connection_settings() -> dict[str, Union[str, int, bool]]:
         preserve_insertion_order=False,
         max_expression_depth=10000,
         enable_object_cache=True,
-        disabled_optimizers="cte_filter_pusher",
+        disabled_optimizers=_DISABLED_OPTIMIZERS,
         threads=_threads(),
     )
     max_temp_dir_size = _max_temp_directory_size()
