@@ -277,9 +277,16 @@ print(run_result)
 
 - **pandas** (2.x): Dataset.data is a DataFrame
 - **DuckDB** (1.4.x): Optional SQL engine for specific operations
-- **pysdmx** (≥1.5.2): SDMX 3.0 data handling
+- **pysdmx** (≥1.24.0): SDMX 3.0 data handling
 - **sqlglot** (22.x): SQL parsing for external routines
 - **ANTLR 4.13.x C++ runtime** (vendored, downloaded by `scripts/setup_antlr4_runtime.sh` and statically linked via `CMakeLists.txt`): backs the compiled parser shipped in the wheel
+
+## Dependency Ranges
+
+- The minimum version of a dependency in `pyproject.toml` is the lowest one vtlengine works with, not the latest release nor the lowest one without known vulnerabilities.
+- Security updates go in `poetry.lock`. Dependabot only changes the lock file (`versioning-strategy: lockfile-only`); do not raise a minimum to resolve an alert.
+- The Ubuntu 24.04 workflow runs `scripts/check_requirements.py`, which checks the installed APT and pip packages against the ranges declared by vtlengine and by `pysdmx[xml]`. Security fixes for the APT versions are backported by Ubuntu and are not checked.
+- When a range changes, keep the pins of `.github/actions/install-ubuntu-2404-deps/pip-packages.txt` inside it.
 
 ## File Sync Rules
 

@@ -9,3 +9,8 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    # The ranges of pyproject.toml state the versions vtlengine works with: updates only
+    # change poetry.lock.
+    versioning-strategy: lockfile-only
+    # Security updates only: no pull requests for regular version updates.
+    open-pull-requests-limit: 0

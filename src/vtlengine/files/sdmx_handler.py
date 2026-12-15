@@ -21,6 +21,7 @@ from pysdmx.model import Codelist
 from pysdmx.model.dataflow import Component as SDMXComponent
 from pysdmx.model.dataflow import Dataflow, DataStructureDefinition, Schema
 from pysdmx.model.dataflow import Role as SDMX_Role
+from pysdmx.model.dataset import ActionType
 from pysdmx.util import parse_urn
 
 from vtlengine.Exceptions import DataLoadError, InputValidationException
@@ -215,8 +216,12 @@ def load_sdmx_datapoints(
             file=str(file_path),
         )
 
-    # Use the first dataset
-    pd_dataset: PandasDataset = pandas_datasets[0]
+    # Use the first dataset. pysdmx reads the rows to delete (ACTION=D) of an SDMX-CSV file
+    # as a dataset of their own, which comes first when they open the file: it is not the data.
+    pd_dataset: PandasDataset = next(
+        (dataset for dataset in pandas_datasets if dataset.action != ActionType.Delete),
+        pandas_datasets[0],
+    )
     data = pd_dataset.data
 
     # Sanitize SDMX-specific columns
