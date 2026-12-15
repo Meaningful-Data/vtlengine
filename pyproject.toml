@@ -106,6 +106,9 @@ lint.exclude = ["*/Grammar/*", "*/_cpp_parser/*", "*/main.py", "*/dev.py"]
 "tests/*" = ["S101", "PT006", "PT012", "PT013", "E501", "W605"]
 "src/vtlengine/*" = ["E712"]
 
+[tool.ruff.per-file-target-version]
+"scripts/check_requirements.py" = "py312"  # Run on Ubuntu 24.04 and later
+
 [tool.mypy]
 files = "src"
 exclude = "src/vtlengine/AST/.*|src/dev.py"
