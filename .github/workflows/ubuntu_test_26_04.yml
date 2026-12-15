@@ -2,7 +2,7 @@ name: Ubuntu 26.04 Tests
 
 on:
   pull_request:
-    branches: ["main", "1.6.X", "1.9.X"]
+    branches: ["main", "develop"]
   merge_group:
 
 concurrency:
@@ -54,7 +54,6 @@ jobs:
             python3-msgspec \
             python3-lxml \
             python3-xmltodict \
-            python3-packaging \
             python3-pytest \
             python3-scikit-build-core \
             python3-pybind11 \
@@ -64,12 +63,10 @@ jobs:
             g++
 
       - name: Install pip-only dependencies
-        # The only dependencies Ubuntu 26.04 does not package. pysdmx stays on 1.16.0, the last
-        # release requiring lxml>=5.2: since 1.17.0 it requires lxml>=6.1.0 outside emscripten,
-        # and 26.04 packages 6.0.2.
+        # The only dependencies Ubuntu 26.04 does not package.
         run: |
           python3 -m pip install --no-dependencies \
-            pysdmx==1.16.0 \
+            pysdmx==1.24.0 \
             sdmxschemas==1.1.0 \
             duckdb==1.5.5 \
             parsy==2.2
@@ -91,7 +88,6 @@ jobs:
       - name: Install vtlengine
         # Built with the APT scikit-build-core and pybind11, and without its dependencies:
         # the next step compares the installed ones with the declared ranges.
-        id: install
         run: |
           python3 -m pip install --no-deps --no-build-isolation --check-build-dependencies -v . \
             -C cmake.define.VTLENGINE_USE_PREBUILT_ANTLR4=ON \
@@ -100,17 +96,14 @@ jobs:
       - name: Check the installed packages against the declared requirements
         run: python3 scripts/check_requirements.py
 
-      # The tests also run when the requirements check fails, to show whether the code works
-      # on these versions. `-o pythonpath=` empties the ["src"] setting of pyproject.toml, so
-      # that they import the installed package.
+      # `-o pythonpath=` empties the ["src"] setting of pyproject.toml, so that the tests
+      # import the installed package.
       - name: Run tests (pandas backend)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           VTL_ENGINE_BACKEND: pandas
         run: python3 -m pytest -o pythonpath= --verbose --tb=short --strict-markers --strict-config --durations=10
 
       - name: Run tests (duckdb backend)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           VTL_ENGINE_BACKEND: duckdb
         run: python3 -m pytest -o pythonpath= --verbose --tb=short --strict-markers --strict-config --durations=10

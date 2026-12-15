@@ -285,8 +285,8 @@ print(run_result)
 
 - The minimum version of a dependency in `pyproject.toml` is the lowest one vtlengine works with, not the latest release nor the lowest one without known vulnerabilities.
 - Security updates go in `poetry.lock`. Dependabot only changes the lock file (`versioning-strategy: lockfile-only`); do not raise a minimum to resolve an alert.
-- The Ubuntu 24.04 workflow runs `scripts/check_requirements.py`, which checks the installed APT and pip packages against the ranges declared by vtlengine and by `pysdmx[xml]`. Security fixes for the APT versions are backported by Ubuntu and are not checked.
-- When a range changes, keep the pins of `.github/actions/install-ubuntu-2404-deps/pip-packages.txt` inside it.
+- The Ubuntu 24.04 and 26.04 workflows run `scripts/check_requirements.py`, which checks the installed APT and pip packages against the ranges declared by vtlengine and by `pysdmx[xml]`. Security fixes for the APT versions are backported by Ubuntu and are not checked.
+- When a range changes, keep the pins of `.github/actions/install-ubuntu-2404-deps/pip-packages.txt` and of `.github/workflows/ubuntu_test_26_04.yml` inside it.
 
 ## File Sync Rules
 
