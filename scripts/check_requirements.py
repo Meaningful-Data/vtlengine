@@ -9,7 +9,9 @@ the packages pip installed, each with the installed version.
 
 Any of those that the installed version does not satisfy fails the check. Requirements
 declared by APT packages (under ``/usr/lib/python3/dist-packages``) are Ubuntu's: they are
-printed only when unmet, and ignored. Whether an APT version has known vulnerabilities is not
+printed only when unmet, and ignored. The requirements of an extra belong to whoever asks for
+the extra as well: pysdmx requires ``httpx[http2]``, so the ``h2`` of that extra is enforced
+even when httpx comes from APT. Whether an APT version has known vulnerabilities is not
 checked either: Ubuntu backports the fixes to the versions it publishes.
 
 Raises SystemExit (exit code 1) after listing every requirement not met; returns normally when
@@ -24,7 +26,6 @@ from importlib.metadata import Distribution, PackageNotFoundError, distribution
 from pathlib import Path
 
 from packaging.requirements import Requirement
-from packaging.utils import canonicalize_name
 
 PYPROJECT = Path(__file__).resolve().parent.parent / "pyproject.toml"
 APT_SITE_PACKAGES = Path("/usr/lib/python3/dist-packages")
@@ -59,17 +60,15 @@ def main() -> None:
     pending: deque[tuple[str, list[Requirement], bool]] = deque(
         [(project["name"], applicable(project["dependencies"], frozenset()), True)]
     )
-    visited: set[tuple[str, frozenset[str]]] = set()
-    # A package asked for with and without extras is walked twice: report its base
-    # requirements once.
-    reported: set[tuple[str, str]] = set()
+    # A requirement is checked once for each way of taking it, enforced or not.
+    reported: set[tuple[str, str, bool]] = set()
     unmet = 0
     while pending:
         parent, requirements, enforced = pending.popleft()
         for requirement in requirements:
-            if (parent, str(requirement)) in reported:
+            if (parent, str(requirement), enforced) in reported:
                 continue
-            reported.add((parent, str(requirement)))
+            reported.add((parent, str(requirement), enforced))
             try:
                 dist = distribution(requirement.name)
             except PackageNotFoundError:
@@ -78,16 +77,12 @@ def main() -> None:
                 installed = dist.version
                 satisfied = requirement.specifier.contains(installed, prereleases=True)
                 status = "OK" if satisfied else "CONFLICT"
-                key = (canonicalize_name(requirement.name), frozenset(requirement.extras))
-                if key not in visited:
-                    visited.add(key)
-                    pending.append(
-                        (
-                            f"{dist.metadata['Name']} {installed}",
-                            applicable(dist.requires or [], key[1]),
-                            not installed_by_apt(dist),
-                        )
-                    )
+                name = f"{dist.metadata['Name']} {installed}"
+                own = not installed_by_apt(dist)
+                base = applicable(dist.requires or [], frozenset())
+                with_extras = applicable(dist.requires or [], frozenset(requirement.extras))
+                pending.append((name, base, own))
+                pending.append((name, [r for r in with_extras if r not in base], own or enforced))
             if status == "OK" and not enforced:
                 continue
             note = "" if enforced or status == "OK" else "  (declared by an APT package: ignored)"

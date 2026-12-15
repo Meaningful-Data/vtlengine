@@ -1,5 +1,6 @@
 python3-pip
 python3-httpx
+python3-h2
 python3-pandas
 python3-dateutil
 python3-lxml
