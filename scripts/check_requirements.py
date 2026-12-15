@@ -2,8 +2,8 @@
 
 Used by the Ubuntu workflows (``ubuntu_test_24_04.yml`` and ``ubuntu_test_26_04.yml``), which
 install the dependencies with APT (the few that Ubuntu does not package with ``pip install
---no-dependencies``) and vtlengine without its dependencies, or run it from the checkout, so pip
-never compares the installed versions with the declared ranges. This
+--no-dependencies``) and run vtlengine from the checkout, so pip never compares the installed
+versions with the declared ranges. This
 walks the requirements from the ``[project].dependencies`` of ``pyproject.toml`` down, with the
 extras each package asks for (``pysdmx[xml]``), and prints the requirements of vtlengine and of
 the packages pip installed, each with the installed version.
