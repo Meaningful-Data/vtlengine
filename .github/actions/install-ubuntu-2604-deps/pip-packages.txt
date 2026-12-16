@@ -1,0 +1,4 @@
+sdmxschemas==1.1.0
+parsy==2.2
+duckdb==1.5.5
+pysdmx==1.24.0
