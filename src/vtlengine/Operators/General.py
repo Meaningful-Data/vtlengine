@@ -18,7 +18,7 @@ from vtlengine.Exceptions import RunTimeError, SemanticError
 from vtlengine.Model import Component, DataComponent, Dataset, ExternalRoutine, Role, Scalar
 from vtlengine.Operators import Binary, Unary, check_component_name
 from vtlengine.Utils.__Virtual_Assets import VirtualCounter
-from vtlengine.Utils._duckdb import thread_settings
+from vtlengine.Utils._duckdb import register_frame, thread_settings
 
 
 class Membership(Binary):
@@ -179,7 +179,7 @@ class Eval(Unary):
             try:
                 for ds_name in dataset_names:
                     df = data[ds_name]
-                    conn.register(ds_name, df)
+                    register_frame(conn, ds_name, df)
                 df_result = conn.execute(query).fetchdf()
             except Exception as e:
                 raise query_error(e)

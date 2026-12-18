@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from typing import Dict, Iterator, Optional, Tuple
 
 import duckdb
+import pandas as pd
+import pyarrow as pa
 
 # DuckDB 2 adds async_threads, 64 by default, for tasks such as the uploads to S3
 _HAS_ASYNC_THREADS = int(duckdb.__version__.split(".")[0]) >= 2
@@ -23,6 +25,21 @@ def thread_settings() -> Dict[str, int]:
     if _HAS_ASYNC_THREADS:
         settings["async_threads"] = threads - 1
     return settings
+
+
+def register_frame(conn: duckdb.DuckDBPyConnection, name: str, frame: pd.DataFrame) -> None:
+    """
+    Register a DataFrame on a connection, for a query to read it under a name.
+
+    DuckDB reads a DataFrame with Arrow-backed columns as the Arrow table pyarrow makes of it,
+    which pyarrow makes on a thread per column. The table is made here instead, in the same
+    way but on the threads of VTL_THREADS.
+    """
+    if any(isinstance(dtype, pd.ArrowDtype) for dtype in frame.dtypes):
+        table = pa.Table.from_pandas(frame, nthreads=thread_settings()["threads"])
+        conn.register(name, table)
+    else:
+        conn.register(name, frame)
 
 
 class _ProcessDatabase:

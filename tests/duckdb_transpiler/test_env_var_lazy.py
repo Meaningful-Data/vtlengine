@@ -14,8 +14,10 @@ from typing import Optional
 from unittest import mock
 
 import duckdb
+import pandas as pd
 import pytest
 
+from vtlengine import run
 from vtlengine.duckdb_transpiler.Config import config as cfg
 from vtlengine.duckdb_transpiler.io import _io as io_mod
 from vtlengine.Operators.General import Eval
@@ -142,3 +144,42 @@ def test_GH_1424_every_database_follows_vtl_threads(vtl_threads: Optional[int]) 
     if int(duckdb.__version__.split(".")[0]) >= 2:
         expected.insert(0, ("async_threads", str(threads - 1)))
     assert settings == [expected] * 3
+
+
+@pytest.mark.parametrize("use_duckdb", [False, True])
+def test_GH_1424_arrow_backed_frames_start_no_thread(use_duckdb: bool) -> None:
+    """DuckDB reads a DataFrame with Arrow-backed columns as the Arrow table pyarrow makes of
+    it, on a pool of threads above 100 rows per column. A run hands it the table instead, made
+    without the pool while VTL_THREADS is 1."""
+    rows = 400
+    data = pd.DataFrame(
+        {
+            "Id_1": pd.array(range(rows), dtype="int64[pyarrow]"),
+            "Id_2": pd.array(["A"] * rows, dtype="string[pyarrow]"),
+            "Me_1": pd.array([1.5] * rows, dtype="double[pyarrow]"),
+        }
+    )
+    structures = {
+        "datasets": [
+            {
+                "name": "DS_1",
+                "DataStructure": [
+                    {"name": "Id_1", "type": "Integer", "role": "Identifier", "nullable": False},
+                    {"name": "Id_2", "type": "String", "role": "Identifier", "nullable": False},
+                    {"name": "Me_1", "type": "Number", "role": "Measure", "nullable": True},
+                ],
+            }
+        ]
+    }
+    env = {k: v for k, v in os.environ.items() if k != "VTL_THREADS"}
+    pool = "concurrent.futures.ThreadPoolExecutor"
+    with mock.patch.dict(os.environ, env, clear=True), mock.patch(pool) as thread_pool:
+        result = run(
+            script="DS_A <- sum(DS_1 group by Id_2);",
+            data_structures=structures,
+            datapoints={"DS_1": data},
+            use_duckdb=use_duckdb,
+        )
+
+    assert result["DS_A"].data["Me_1"].tolist() == [600.0]
+    thread_pool.assert_not_called()

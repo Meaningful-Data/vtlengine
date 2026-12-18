@@ -130,6 +130,9 @@ On DuckDB 2 or later, the async threads of DuckDB, which upload the result files
 ``output_folder``, follow the same value: there are as many as worker threads, one less than
 ``VTL_THREADS``.
 
+A DataFrame with Arrow-backed columns is handed to DuckDB as an Arrow table, which is made
+on that number of threads too.
+
 ``VTL_TEMP_DIRECTORY``
 ======================
 

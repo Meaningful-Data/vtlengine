@@ -36,7 +36,7 @@ from vtlengine.DataTypes.TimeHandling import (
 from vtlengine.Exceptions import RunTimeError, SemanticError
 from vtlengine.Model import Component, Dataset, Role
 from vtlengine.Utils._dataframe import merge_frames
-from vtlengine.Utils._duckdb import query_connection
+from vtlengine.Utils._duckdb import query_connection, register_frame
 from vtlengine.ViralPropagation import (
     apply_viral_return_types,
     combine_viral_groups,
@@ -231,7 +231,7 @@ class Aggregation(Operator.Unary):
                 return pd.DataFrame({"int_var": [len(df)]})
             query = f"SELECT {', '.join(grouping_names)}, COUNT() AS int_var from df {grouping}"
             with query_connection() as conn:
-                conn.register("df", df)
+                register_frame(conn, "df", df)
                 return conn.execute(query).fetchdf()
 
         if measure_names is not None and len(measure_names) > 0:
@@ -261,7 +261,7 @@ class Aggregation(Operator.Unary):
 
         try:
             with query_connection() as conn:
-                conn.register("df", df)
+                register_frame(conn, "df", df)
                 result = conn.execute(query).fetchdf()
         except RuntimeError as e:
             if "Conversion" in e.args[0]:
