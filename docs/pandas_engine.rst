@@ -37,9 +37,10 @@ Limitations
   available RAM since there is no spill-to-disk.
 * No native support for S3 URIs in ``datapoints`` or ``output_folder`` — pass local
   paths or DataFrames, or switch to the DuckDB engine.
-* **Always single-threaded**: VTL operators run sequentially on a single thread.
-  Whatever vectorisation pandas or NumPy expose internally is the only available
-  parallelism. Use the DuckDB engine when multi-threaded query execution matters.
+* **Single-threaded by default**: VTL operators run sequentially on a single thread.
+  Only the aggregations, the analytic operators and ``eval``, which are run in DuckDB,
+  use more threads, when ``VTL_THREADS`` is above 1. Use the DuckDB engine when
+  multi-threaded query execution matters.
 
 Configuration
 *************
@@ -49,6 +50,8 @@ rest of the engine:
 
 * :ref:`output_number_significant_digits` — precision for arithmetic and CSV output.
 * ``COMPARISON_ABSOLUTE_THRESHOLD`` — tolerance for Number comparison operators.
+
+``VTL_THREADS`` sets the threads of its aggregations, analytic operators and ``eval``.
 
 See :doc:`environment_variables` for full details.
 
@@ -60,5 +63,5 @@ Consider :doc:`duckdb_engine` if you need any of the following:
 * Datasets that approach or exceed available RAM (DuckDB can spill to disk via
   ``VTL_TEMP_DIRECTORY`` or run on a file-backed database via ``VTL_USE_IN_MEMORY_DB=0``).
 * Reading from or writing to S3 URIs (``s3://bucket/key``).
-* Multi-threaded query execution (``VTL_THREADS``); the pandas engine is always
-  single-threaded.
+* Multi-threaded execution of the whole script (``VTL_THREADS``); the pandas engine
+  only runs its aggregations, analytic operators and ``eval`` on several threads.

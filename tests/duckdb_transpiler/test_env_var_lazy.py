@@ -10,12 +10,16 @@ module import time and could not be overridden from a user script.
 """
 
 import os
+from typing import Optional
 from unittest import mock
 
 import duckdb
+import pytest
 
 from vtlengine.duckdb_transpiler.Config import config as cfg
 from vtlengine.duckdb_transpiler.io import _io as io_mod
+from vtlengine.Operators.General import Eval
+from vtlengine.Utils._duckdb import query_connection
 
 
 def test_memory_limit_accessor_reads_env_each_call() -> None:
@@ -112,6 +116,29 @@ def test_create_configured_connection_applies_the_same_settings() -> None:
             opened.close()
             configured.close()
 
-    assert len(names) == 8
+    assert len(names) == 8 + ("async_threads" in names)
     assert [name for name, _ in settings] == sorted(name for name in names if name in listed)
     assert dict(settings)["threads"] == "3"
+
+
+@pytest.mark.parametrize("vtl_threads", [None, 3])
+def test_GH_1424_every_database_follows_vtl_threads(vtl_threads: Optional[int]) -> None:
+    """The databases of the DuckDB engine, of the pandas engine and of eval take their threads
+    from VTL_THREADS, and on DuckDB 2 or later as many async threads as worker ones."""
+    env = {k: v for k, v in os.environ.items() if k != "VTL_THREADS"}
+    if vtl_threads:
+        env["VTL_THREADS"] = str(vtl_threads)
+    threads = vtl_threads or 1
+    query = (
+        "SELECT name, value FROM duckdb_settings() "
+        "WHERE name IN ('threads', 'async_threads') ORDER BY name"
+    )
+    with mock.patch.dict(os.environ, env, clear=True):
+        with cfg.configured_connection() as duckdb_engine, query_connection() as pandas_engine:
+            settings = [conn.execute(query).fetchall() for conn in (duckdb_engine, pandas_engine)]
+        settings.append([tuple(row) for row in Eval._execute_query(query, [], {}).to_numpy()])
+
+    expected = [("threads", str(threads))]
+    if int(duckdb.__version__.split(".")[0]) >= 2:
+        expected.insert(0, ("async_threads", str(threads - 1)))
+    assert settings == [expected] * 3

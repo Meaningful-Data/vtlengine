@@ -15,7 +15,7 @@ Overview
 
 * **Multi-threaded execution**: DuckDB runs queries across multiple worker threads
   (controlled by ``VTL_THREADS``). This is a key advantage over the pandas engine,
-  which is always single-threaded.
+  which only runs its aggregations, analytic operators and ``eval`` on several threads.
 * **Throughput**: vectorised SQL execution that beats per-row pandas operations on
   large inputs.
 * **Memory headroom**: spill-to-disk and an optional file-backed database mean datasets
@@ -112,7 +112,7 @@ The DuckDB backend reads the following environment variables. See
 :doc:`environment_variables` for full descriptions, valid values, and defaults.
 
 * ``VTL_MEMORY_LIMIT`` — memory budget for DuckDB (``"80%"``, ``"16GB"``, …).
-* ``VTL_THREADS`` — worker thread count.
+* ``VTL_THREADS`` — thread count (1 by default).
 * ``VTL_TEMP_DIRECTORY`` — spill-to-disk and file-backed database location.
 * ``VTL_MAX_TEMP_DIRECTORY_SIZE`` — cap on spill disk usage.
 * ``VTL_USE_IN_MEMORY_DB`` — toggle in-memory vs. file-backed database.

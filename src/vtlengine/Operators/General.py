@@ -18,6 +18,7 @@ from vtlengine.Exceptions import RunTimeError, SemanticError
 from vtlengine.Model import Component, DataComponent, Dataset, ExternalRoutine, Role, Scalar
 from vtlengine.Operators import Binary, Unary, check_component_name
 from vtlengine.Utils.__Virtual_Assets import VirtualCounter
+from vtlengine.Utils._duckdb import thread_settings
 
 
 class Membership(Binary):
@@ -165,7 +166,9 @@ class Eval(Unary):
         if re.search(r"FROM\s+'https?://", query, re.IGNORECASE):
             raise SemanticError("1-1-1-22")
         try:
-            conn = duckdb.connect(database=":memory:", read_only=False)
+            conn = duckdb.connect(
+                database=":memory:", read_only=False, config={**thread_settings()}
+            )
             conn.execute("SET enable_external_access = false")
             conn.execute("SET allow_unsigned_extensions = false")
             conn.execute("SET allow_community_extensions = false")

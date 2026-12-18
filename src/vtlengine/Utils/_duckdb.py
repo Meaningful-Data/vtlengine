@@ -3,9 +3,26 @@
 import os
 import threading
 from contextlib import contextmanager
-from typing import Iterator, Optional, Tuple
+from typing import Dict, Iterator, Optional, Tuple
 
 import duckdb
+
+# DuckDB 2 adds async_threads, 64 by default, for tasks such as the uploads to S3
+_HAS_ASYNC_THREADS = int(duckdb.__version__.split(".")[0]) >= 2
+
+
+def thread_settings() -> Dict[str, int]:
+    """
+    The thread settings of every DuckDB database a run opens, from VTL_THREADS (1 by default).
+
+    DuckDB starts ``threads - 1`` worker threads, and the async ones are as many. The variable
+    is read on every call, so a value set after ``import vtlengine`` applies to the next run.
+    """
+    threads = int(os.getenv("VTL_THREADS", "1"))
+    settings = {"threads": threads}
+    if _HAS_ASYNC_THREADS:
+        settings["async_threads"] = threads - 1
+    return settings
 
 
 class _ProcessDatabase:
@@ -15,14 +32,18 @@ class _ProcessDatabase:
         self._lock = threading.Lock()
         # The process that opened the database: a child made by os.fork() opens its own
         self._pid: Optional[int] = None
+        # The thread settings it was opened with: other ones open another database
+        self._settings: Optional[Dict[str, int]] = None
         self.connection: Optional[duckdb.DuckDBPyConnection] = None
 
     def cursor(self) -> Tuple[duckdb.DuckDBPyConnection, duckdb.DuckDBPyConnection]:
         """A new connection to the database, with the database's own connection."""
+        settings = thread_settings()
         with self._lock:
-            if self.connection is None or self._pid != os.getpid():
+            if self.connection is None or self._pid != os.getpid() or self._settings != settings:
                 self._pid = os.getpid()
-                self.connection = duckdb.connect(database=":memory:")
+                self._settings = settings
+                self.connection = duckdb.connect(database=":memory:", config={**settings})
             return self.connection, self.connection.cursor()
 
     def discard(self, database: duckdb.DuckDBPyConnection) -> None:
