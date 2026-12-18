@@ -112,7 +112,9 @@ When DuckDB exceeds this limit it spills to ``VTL_TEMP_DIRECTORY``.
 ``VTL_THREADS``
 ===============
 
-Number of worker threads DuckDB may use during query execution.
+Number of threads a run may use. It applies to both engines: the pandas engine runs its
+aggregations, its analytic operators and ``eval`` in DuckDB, and reads CSV files on that
+number of threads (pandas 3.1 or later reads a file of 5 MB or more on several threads).
 
 .. list-table::
    :header-rows: 1
@@ -121,9 +123,16 @@ Number of worker threads DuckDB may use during query execution.
    * - Value
      - Behaviour
    * - Not defined
-     - Uses default value of **1**
+     - Uses default value of **1**: DuckDB starts no thread of its own
    * - integer ``>= 1``
      - Use exactly that many threads
+
+On DuckDB 2 or later, the async threads of DuckDB, which upload the result files to an S3
+``output_folder``, follow the same value: there are as many as worker threads, one less than
+``VTL_THREADS``.
+
+A DataFrame with Arrow-backed columns is handed to DuckDB as an Arrow table, which is made
+on that number of threads too.
 
 ``VTL_TEMP_DIRECTORY``
 ======================

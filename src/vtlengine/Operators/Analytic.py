@@ -46,7 +46,7 @@ from vtlengine.Exceptions import RunTimeError, SemanticError
 from vtlengine.Model import Component, Dataset, Role
 from vtlengine.Utils.__Virtual_Assets import VirtualCounter
 from vtlengine.Utils._dataframe import merge_frames
-from vtlengine.Utils._duckdb import query_connection
+from vtlengine.Utils._duckdb import query_connection, register_frame
 from vtlengine.ViralPropagation import (
     apply_viral_return_types,
     get_current_registry,
@@ -421,7 +421,7 @@ class Analytic(Operator.Unary):
 
         try:
             with query_connection() as conn:
-                conn.register("df", df)
+                register_frame(conn, "df", df)
                 result = conn.execute(query).fetchdf()
         except RuntimeError as e:
             if "Conversion" in e.args[0]:

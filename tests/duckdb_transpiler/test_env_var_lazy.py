@@ -10,12 +10,19 @@ module import time and could not be overridden from a user script.
 """
 
 import os
+from pathlib import Path
+from typing import Optional
 from unittest import mock
 
 import duckdb
+import pandas as pd
+import pytest
 
+from vtlengine import run
 from vtlengine.duckdb_transpiler.Config import config as cfg
 from vtlengine.duckdb_transpiler.io import _io as io_mod
+from vtlengine.Operators.General import Eval
+from vtlengine.Utils._duckdb import query_connection
 
 
 def test_memory_limit_accessor_reads_env_each_call() -> None:
@@ -112,6 +119,106 @@ def test_create_configured_connection_applies_the_same_settings() -> None:
             opened.close()
             configured.close()
 
-    assert len(names) == 8
+    assert len(names) == 8 + ("async_threads" in names)
     assert [name for name, _ in settings] == sorted(name for name in names if name in listed)
     assert dict(settings)["threads"] == "3"
+
+
+@pytest.mark.parametrize("vtl_threads", [None, 3])
+def test_GH_1424_every_database_follows_vtl_threads(vtl_threads: Optional[int]) -> None:
+    """The databases of the DuckDB engine, of the pandas engine and of eval take their threads
+    from VTL_THREADS, and on DuckDB 2 or later as many async threads as worker ones."""
+    env = {k: v for k, v in os.environ.items() if k != "VTL_THREADS"}
+    if vtl_threads:
+        env["VTL_THREADS"] = str(vtl_threads)
+    threads = vtl_threads or 1
+    query = (
+        "SELECT name, value FROM duckdb_settings() "
+        "WHERE name IN ('threads', 'async_threads') ORDER BY name"
+    )
+    with mock.patch.dict(os.environ, env, clear=True):
+        with cfg.configured_connection() as duckdb_engine, query_connection() as pandas_engine:
+            settings = [conn.execute(query).fetchall() for conn in (duckdb_engine, pandas_engine)]
+        settings.append([tuple(row) for row in Eval._execute_query(query, [], {}).to_numpy()])
+
+    expected = [("threads", str(threads))]
+    if int(duckdb.__version__.split(".")[0]) >= 2:
+        expected.insert(0, ("async_threads", str(threads - 1)))
+    assert settings == [expected] * 3
+
+
+@pytest.mark.parametrize("use_duckdb", [False, True])
+def test_GH_1424_arrow_backed_frames_start_no_thread(use_duckdb: bool) -> None:
+    """DuckDB reads a DataFrame with Arrow-backed columns as the Arrow table pyarrow makes of
+    it, on a pool of threads above 100 rows per column. A run hands it the table instead, made
+    without the pool while VTL_THREADS is 1."""
+    rows = 400
+    data = pd.DataFrame(
+        {
+            "Id_1": pd.array(range(rows), dtype="int64[pyarrow]"),
+            "Id_2": pd.array(["A"] * rows, dtype="string[pyarrow]"),
+            "Me_1": pd.array([1.5] * rows, dtype="double[pyarrow]"),
+        }
+    )
+    structures = {
+        "datasets": [
+            {
+                "name": "DS_1",
+                "DataStructure": [
+                    {"name": "Id_1", "type": "Integer", "role": "Identifier", "nullable": False},
+                    {"name": "Id_2", "type": "String", "role": "Identifier", "nullable": False},
+                    {"name": "Me_1", "type": "Number", "role": "Measure", "nullable": True},
+                ],
+            }
+        ]
+    }
+    env = {k: v for k, v in os.environ.items() if k != "VTL_THREADS"}
+    pool = "concurrent.futures.ThreadPoolExecutor"
+    with mock.patch.dict(os.environ, env, clear=True), mock.patch(pool) as thread_pool:
+        result = run(
+            script="DS_A <- sum(DS_1 group by Id_2);",
+            data_structures=structures,
+            datapoints={"DS_1": data},
+            use_duckdb=use_duckdb,
+        )
+
+    assert result["DS_A"].data["Me_1"].tolist() == [600.0]
+    thread_pool.assert_not_called()
+
+
+def test_GH_1424_csv_file_is_read_on_the_threads_of_vtl_threads(tmp_path: Path) -> None:
+    """Pandas 3.1 or later reads a large CSV file on up to 6 threads unless its
+    mode.max_threads option says otherwise: the pandas engine sets it from VTL_THREADS."""
+    if not hasattr(pd.options.mode, "max_threads"):
+        pytest.skip("pandas reads a CSV file on one thread before 3.1")
+    (tmp_path / "DS_1.csv").write_text("Id_1,Me_1\n1,10\n2,20\n")
+    structures = {
+        "datasets": [
+            {
+                "name": "DS_1",
+                "DataStructure": [
+                    {"name": "Id_1", "type": "Integer", "role": "Identifier", "nullable": False},
+                    {"name": "Me_1", "type": "Number", "role": "Measure", "nullable": True},
+                ],
+            }
+        ]
+    }
+    read_csv = pd.read_csv
+    max_threads = []
+
+    def spy(*args: object, **kwargs: object) -> pd.DataFrame:
+        max_threads.append(pd.get_option("mode.max_threads"))
+        return read_csv(*args, **kwargs)  # type: ignore[call-overload, no-any-return]
+
+    env = {k: v for k, v in os.environ.items() if k != "VTL_THREADS"}
+    with mock.patch.dict(os.environ, env, clear=True), mock.patch("pandas.read_csv", spy):
+        result = run(
+            script="DS_A <- DS_1 * 10;",
+            data_structures=structures,
+            datapoints={"DS_1": tmp_path / "DS_1.csv"},
+            use_duckdb=False,
+        )
+
+    assert result["DS_A"].data["Me_1"].tolist() == [100.0, 200.0]
+    assert max_threads == [1]
+    assert pd.get_option("mode.max_threads") is None
