@@ -39,7 +39,7 @@ Limitations
   paths or DataFrames, or switch to the DuckDB engine.
 * **Single-threaded by default**: VTL operators run sequentially on a single thread.
   Only the aggregations, the analytic operators and ``eval``, which are run in DuckDB,
-  use more threads, when ``VTL_THREADS`` is above 1. Use the DuckDB engine when
+  and the reading of CSV files use more threads, when ``VTL_THREADS`` is above 1. Use the DuckDB engine when
   multi-threaded query execution matters.
 
 Configuration
@@ -51,7 +51,8 @@ rest of the engine:
 * :ref:`output_number_significant_digits` — precision for arithmetic and CSV output.
 * ``COMPARISON_ABSOLUTE_THRESHOLD`` — tolerance for Number comparison operators.
 
-``VTL_THREADS`` sets the threads of its aggregations, analytic operators and ``eval``.
+``VTL_THREADS`` sets the threads of its aggregations, analytic operators and ``eval``, and
+of the reading of CSV files.
 
 See :doc:`environment_variables` for full details.
 

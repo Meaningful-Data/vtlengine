@@ -1,3 +1,4 @@
+import contextlib
 import csv
 import re
 import warnings
@@ -32,6 +33,7 @@ from vtlengine.files.sdmx_handler import (
     load_sdmx_datapoints,
 )
 from vtlengine.Model import Component, Dataset, Role, Scalar, component_type_name
+from vtlengine.Utils._duckdb import thread_settings
 
 TIME_CHECKS_MAPPING: Dict[Type[ScalarType], Any] = {
     Date: check_date,
@@ -142,6 +144,14 @@ def _is_remote_path(csv_path: Union[str, Path]) -> bool:
     return isinstance(csv_path, str) and "://" in csv_path
 
 
+def _read_csv_threads() -> Any:
+    """The threads pandas reads a CSV file on, from VTL_THREADS: pandas 3.1 or later reads a
+    file of 5 MB or more on up to 6 threads unless its mode.max_threads option says otherwise."""
+    if hasattr(pd.options.mode, "max_threads"):
+        return pd.option_context("mode.max_threads", thread_settings()["threads"])
+    return contextlib.nullcontext()
+
+
 def _pandas_load_csv(
     components: Dict[str, Component], csv_path: Union[str, Path], dataset_name: str
 ) -> pd.DataFrame:
@@ -159,7 +169,7 @@ def _pandas_load_csv(
     sep = _detect_delimiter(csv_path)
 
     try:
-        with warnings.catch_warnings():
+        with warnings.catch_warnings(), _read_csv_threads():
             # pandas truncates a first row with more fields than the header with a warning,
             # and would read the extra leading fields as the index without index_col=False
             warnings.simplefilter("error", pd.errors.ParserWarning)

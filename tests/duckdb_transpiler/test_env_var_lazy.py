@@ -10,6 +10,7 @@ module import time and could not be overridden from a user script.
 """
 
 import os
+from pathlib import Path
 from typing import Optional
 from unittest import mock
 
@@ -183,3 +184,41 @@ def test_GH_1424_arrow_backed_frames_start_no_thread(use_duckdb: bool) -> None:
 
     assert result["DS_A"].data["Me_1"].tolist() == [600.0]
     thread_pool.assert_not_called()
+
+
+def test_GH_1424_csv_file_is_read_on_the_threads_of_vtl_threads(tmp_path: Path) -> None:
+    """Pandas 3.1 or later reads a large CSV file on up to 6 threads unless its
+    mode.max_threads option says otherwise: the pandas engine sets it from VTL_THREADS."""
+    if not hasattr(pd.options.mode, "max_threads"):
+        pytest.skip("pandas reads a CSV file on one thread before 3.1")
+    (tmp_path / "DS_1.csv").write_text("Id_1,Me_1\n1,10\n2,20\n")
+    structures = {
+        "datasets": [
+            {
+                "name": "DS_1",
+                "DataStructure": [
+                    {"name": "Id_1", "type": "Integer", "role": "Identifier", "nullable": False},
+                    {"name": "Me_1", "type": "Number", "role": "Measure", "nullable": True},
+                ],
+            }
+        ]
+    }
+    read_csv = pd.read_csv
+    max_threads = []
+
+    def spy(*args: object, **kwargs: object) -> pd.DataFrame:
+        max_threads.append(pd.get_option("mode.max_threads"))
+        return read_csv(*args, **kwargs)  # type: ignore[call-overload, no-any-return]
+
+    env = {k: v for k, v in os.environ.items() if k != "VTL_THREADS"}
+    with mock.patch.dict(os.environ, env, clear=True), mock.patch("pandas.read_csv", spy):
+        result = run(
+            script="DS_A <- DS_1 * 10;",
+            data_structures=structures,
+            datapoints={"DS_1": tmp_path / "DS_1.csv"},
+            use_duckdb=False,
+        )
+
+    assert result["DS_A"].data["Me_1"].tolist() == [100.0, 200.0]
+    assert max_threads == [1]
+    assert pd.get_option("mode.max_threads") is None

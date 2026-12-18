@@ -112,8 +112,9 @@ When DuckDB exceeds this limit it spills to ``VTL_TEMP_DIRECTORY``.
 ``VTL_THREADS``
 ===============
 
-Number of threads DuckDB may use during query execution. It applies to both engines: the
-pandas engine runs its aggregations, its analytic operators and ``eval`` in DuckDB.
+Number of threads a run may use. It applies to both engines: the pandas engine runs its
+aggregations, its analytic operators and ``eval`` in DuckDB, and reads CSV files on that
+number of threads (pandas 3.1 or later reads a file of 5 MB or more on several threads).
 
 .. list-table::
    :header-rows: 1
