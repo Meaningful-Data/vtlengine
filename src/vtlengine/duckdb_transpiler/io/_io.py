@@ -41,6 +41,7 @@ from vtlengine.files.sdmx_handler import (
     load_sdmx_datapoints,
 )
 from vtlengine.Model import Component, Dataset, Role, Scalar
+from vtlengine.Utils._duckdb import register_frame
 from vtlengine.Utils._number_config import format_scalar_value_for_csv
 
 # A Date value writes its time after the date, with the month and the day allowed to
@@ -944,7 +945,7 @@ def register_dataframes(
 
         # Register DataFrame and insert data with explicit type casting
         temp_view = f"_temp_{name}"
-        conn.register(temp_view, df)
+        register_frame(conn, temp_view, df)
         select_exprs: List[str] = []
         try:
             source_types = {

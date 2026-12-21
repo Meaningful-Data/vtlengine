@@ -4,7 +4,7 @@ DuckDB Transpiler Configuration.
 Configuration values can be set via environment variables:
 - VTL_MEMORY_LIMIT: Max memory for DuckDB as an absolute size (e.g. "8GB", "512MB").
   A percentage (e.g. "80%", the default) defers to DuckDB's own default of 80% of RAM.
-- VTL_THREADS: Number of threads for DuckDB (default: 1)
+- VTL_THREADS: Number of threads for DuckDB, in both engines (default: 1)
 - VTL_TEMP_DIRECTORY: Directory for spill-to-disk (default: system temp)
 - VTL_MAX_TEMP_DIRECTORY_SIZE: Max size for temp directory spill
   (e.g., "100GB") (default: available disk space)
@@ -35,6 +35,7 @@ from vtlengine.duckdb_transpiler.Transpiler.operators import (
     register_regex_functions,
     register_time_functions,
 )
+from vtlengine.Utils._duckdb import thread_settings
 
 # =============================================================================
 # Memory & Performance Configuration
@@ -51,7 +52,7 @@ def _memory_limit() -> str:
 
 
 def _threads() -> int:
-    return int(os.getenv("VTL_THREADS", "1"))
+    return thread_settings()["threads"]
 
 
 def _temp_directory() -> str:
@@ -101,7 +102,8 @@ def configure_duckdb_connection(conn: duckdb.DuckDBPyConnection) -> None:
     - Set temp directory: configure where DuckDB can spill to disk when memory is exceeded
     - Set max temp directory size (if configured): limit how much disk space DuckDB can use for
         spill-to-disk
-    - Set thread count: configure how many CPU threads DuckDB can use for query execution
+    - Set thread count: configure how many CPU threads DuckDB can use for query execution,
+        and on DuckDB 2 or later as many async threads as worker ones (see thread_settings)
     - Set preserve_insertion_order to false for performance: DuckDB can reorder data for better
         performance
     - Set max_expression_depth to 10000 to avoid issues with complex queries: DuckDB has a default
@@ -140,7 +142,7 @@ def _connection_settings() -> dict[str, Union[str, int, bool]]:
         max_expression_depth=10000,
         enable_object_cache=True,
         disabled_optimizers=_DISABLED_OPTIMIZERS,
-        threads=_threads(),
+        **thread_settings(),
     )
     max_temp_dir_size = _max_temp_directory_size()
     if max_temp_dir_size:
