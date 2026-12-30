@@ -7,7 +7,7 @@ from vtlengine.DataTypes import binary_implicit_promotion
 from vtlengine.Exceptions import SemanticError
 from vtlengine.Model import Component, Dataset
 from vtlengine.Operators import Operator, promoted, share_value_domains
-from vtlengine.Utils._dataframe import merge_frames
+from vtlengine.Utils._dataframe import concat_frames, merge_frames
 
 
 class Set(Operator):
@@ -89,7 +89,7 @@ class Union(Set):
         result = cls.validate(operands)
         operands = cls._promoted_operands(operands, result)
         all_datapoints = [ds.data for ds in operands]
-        result.data = pd.concat(all_datapoints, sort=True, ignore_index=True)
+        result.data = concat_frames(all_datapoints, sort=True, ignore_index=True)
         identifiers_names = result.get_identifiers_names()
         result.data = result.data.drop_duplicates(
             subset=identifiers_names, keep="first", ignore_index=True

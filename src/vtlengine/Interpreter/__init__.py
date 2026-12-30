@@ -155,7 +155,7 @@ from vtlengine.Utils import (
     UNARY_MAPPING,
 )
 from vtlengine.Utils.__Virtual_Assets import VirtualCounter
-from vtlengine.Utils._dataframe import merge_frames
+from vtlengine.Utils._dataframe import concat_frames, merge_frames
 from vtlengine.Utils._number_config import format_scalar_value_for_csv
 from vtlengine.ViralPropagation import (
     ViralPropagationRegistry,
@@ -1976,7 +1976,7 @@ class InterpreterAnalyzer(ASTTemplate):
             if isinstance(condition, DataComponent) and branch_index is not None:
                 cond = cond.loc[branch_index]
 
-            valid = cond.fillna(False).astype("bool[pyarrow]")
+            valid = cond.astype("bool[pyarrow]").fillna(False)
             if isinstance(condition, Dataset) and condition.data is not None:
                 then_df = condition.data.loc[valid.index[valid]]
                 else_df = condition.data.loc[valid.index[~valid]]
@@ -2972,17 +2972,17 @@ class InterpreterAnalyzer(ASTTemplate):
                 computed_by, rule_data, other_ids, hr_component, operand
             )
             if self.hr_input == DATASET_PRIORITY:
-                computed = pd.concat([computed, df.drop(index=computed.index, errors="ignore")])
+                computed = concat_frames([computed, df.drop(index=computed.index, errors="ignore")])
             elif self.hr_input == RULE_PRIORITY:
                 # The operand's data point where no rule computed a non-null one; a null
                 # computed one is kept where the operand has none
                 in_operand = df.index[~df[me_name].isin([REMOVE])]
                 computed = computed[computed[me_name].notna() | ~computed.index.isin(in_operand)]
-                computed = pd.concat([computed, df.drop(index=computed.index, errors="ignore")])
+                computed = concat_frames([computed, df.drop(index=computed.index, errors="ignore")])
             df = computed.sort_index()
         if excluded.any():
             rows = code_data[excluded].assign(**{hr_component: node.value, me_name: EXCLUDE})
-            df = pd.concat([df.drop(index=rows.index, errors="ignore"), rows]).sort_index()
+            df = concat_frames([df.drop(index=rows.index, errors="ignore"), rows]).sort_index()
 
         self.update_partial_data(df, me_name, node.value)
         return Dataset(name=node.value, components=result_components, data=df)
@@ -2995,8 +2995,8 @@ class InterpreterAnalyzer(ASTTemplate):
             else:
                 # A code item computed by an earlier rule may lack some groups: widen
                 # the mask over the union of both indexes instead of keeping the first.
-                mask, exists = self.partial_rule_data.align(exists, join="outer", fill_value=False)
-                self.partial_rule_data = mask | exists
+                mask, exists = self.partial_rule_data.align(exists, join="outer")
+                self.partial_rule_data = mask.eq(True) | exists.eq(True)
             self.partial_rule_elements.add(name)  # type: ignore[union-attr]
 
     def _hr_computed_item(
@@ -3017,7 +3017,7 @@ class InterpreterAnalyzer(ASTTemplate):
         of another rule.
         """
         computed = cast(Dict[str, pd.DataFrame], self.hr_agg_rules_computed)
-        df = pd.concat([computed[name] for name in rule_names], ignore_index=True)
+        df = concat_frames([computed[name] for name in rule_names], ignore_index=True)
         if operand is not None and len(operand) > 0:
             if other_ids:
                 in_operand = pd.MultiIndex.from_frame(operand[other_ids].astype(object))

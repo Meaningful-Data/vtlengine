@@ -761,7 +761,7 @@ class ExistIn(Operator.Operator):
         final_result = final_result[reference_identifiers_names + ["bool_var"]]
 
         # No null values are returned, only True or False
-        final_result["bool_var"] = final_result["bool_var"].fillna(False).astype("bool[pyarrow]")
+        final_result["bool_var"] = final_result["bool_var"].astype("bool[pyarrow]").fillna(False)
 
         # Adding to the result dataset
         result_dataset.data = final_result

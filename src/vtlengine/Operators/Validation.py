@@ -30,7 +30,7 @@ from vtlengine.Operators import (
 )
 from vtlengine.Operators.HROperators import fills_with_zero
 from vtlengine.Utils.__Virtual_Assets import VirtualCounter
-from vtlengine.Utils._dataframe import merge_frames
+from vtlengine.Utils._dataframe import concat_frames, merge_frames
 
 ERROR_VALUE_DOMAINS = {"errorcode": "errorcode_vd", "errorlevel": "errorlevel_vd"}
 # The Measures a validation computes
@@ -353,7 +353,7 @@ class Validation(Operator):
 
         if len(rule_list_df) == 1:
             return rule_list_df[0]
-        return pd.concat(rule_list_df, ignore_index=True)
+        return concat_frames(rule_list_df, ignore_index=True)
 
     @classmethod
     def validate(
@@ -521,7 +521,7 @@ class Check_Hierarchy(Validation):
                 bool_col = bool_col.astype("bool[pyarrow]")
             rule_df["errorcode"] = bool_col.map({False: rule_data["errorcode"]})
             rule_df["errorlevel"] = bool_col.map({False: rule_data["errorlevel"]})
-            df = pd.concat([df, rule_df], ignore_index=True)
+            df = concat_frames([df, rule_df], ignore_index=True)
         if df is None:
             df = pd.DataFrame()
         return df

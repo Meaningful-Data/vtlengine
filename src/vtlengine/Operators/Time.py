@@ -56,6 +56,7 @@ from vtlengine.DataTypes.TimeHandling import (
 from vtlengine.Exceptions import RunTimeError, SemanticError
 from vtlengine.Model import Component, DataComponent, Dataset, Role, Scalar, value_of
 from vtlengine.Utils.__Virtual_Assets import VirtualCounter
+from vtlengine.Utils._dataframe import concat_frames
 
 
 class Time(Operators.Operator):
@@ -613,7 +614,7 @@ class Fill_time_series(Binary):
         # Combine and return
         if filled_rows:
             fill_df = pd.DataFrame(filled_rows)
-            result = pd.concat([data, fill_df], ignore_index=True)
+            result = concat_frames([data, fill_df], ignore_index=True)
         else:
             result = data
         result[cls.time_id] = result[cls.time_id].astype("string[pyarrow]")
@@ -665,7 +666,7 @@ class Fill_time_series(Binary):
             min_max = MAX_MIN if fill_type == "all" else MAX_MIN[cls._group_key(name)]
             filled_data.append(create_filled_dates(group, min_max))
 
-        combined_data = pd.concat([*filled_data, data], ignore_index=True)
+        combined_data = concat_frames([*filled_data, data], ignore_index=True)
         combined_data[cls.time_id] = combined_data[cls.time_id].astype("string[pyarrow]")
         # The added Data Point of a date the operand has goes, and the operand's own one, which
         # comes last, stays, also when all its Measures are null. No marker column is added to
@@ -727,7 +728,7 @@ class Fill_time_series(Binary):
 
         result = data
         if filled_rows:
-            result = pd.concat([data, pd.DataFrame(filled_rows)], ignore_index=True)
+            result = concat_frames([data, pd.DataFrame(filled_rows)], ignore_index=True)
         result[cls.time_id] = result[cls.time_id].astype("string[pyarrow]")
         return result.sort_values(by=cls.other_ids + [cls.time_id]).reset_index(drop=True)
 

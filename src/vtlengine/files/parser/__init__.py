@@ -327,8 +327,6 @@ def _validate_pandas(
         if comp.data_type != String and comp_name in data.columns:
             data[comp_name] = data[comp_name].replace("", pd.NA)
 
-    data = data.fillna(value=pd.NA)
-
     # Checking data types on all data types
     comp_name = ""
     try:
