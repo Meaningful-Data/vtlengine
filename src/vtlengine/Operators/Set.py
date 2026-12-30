@@ -91,8 +91,9 @@ class Union(Set):
         all_datapoints = [ds.data for ds in operands]
         result.data = pd.concat(all_datapoints, sort=True, ignore_index=True)
         identifiers_names = result.get_identifiers_names()
-        result.data = result.data.drop_duplicates(subset=identifiers_names, keep="first")
-        result.data.reset_index(drop=True, inplace=True)
+        result.data = result.data.drop_duplicates(
+            subset=identifiers_names, keep="first", ignore_index=True
+        )
         return result
 
 
@@ -125,7 +126,7 @@ class Intersection(Set):
                     result.data[col] = result.data[col + "_x"]
                 result.data = result.data[result.get_identifiers_names() + not_identifiers]
         if result.data is not None:
-            result.data.reset_index(drop=True, inplace=True)
+            result.data = result.data.reset_index(drop=True)
         return result
 
 
@@ -192,5 +193,5 @@ class Setdiff(Set):
                 result.data = result.data[result.data["_merge"] == "left_only"]
                 result.data = result.data.drop(columns=["_merge"])
         if result.data is not None:
-            result.data.reset_index(drop=True, inplace=True)
+            result.data = result.data.reset_index(drop=True)
         return result

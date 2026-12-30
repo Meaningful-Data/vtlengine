@@ -8,7 +8,6 @@ to 15 significant digits by the shared kernel, so results must be identical,
 not merely close.
 """
 
-import warnings
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Dict, Optional
@@ -72,7 +71,6 @@ def _run_both(
     df: pd.DataFrame,
     output_folder: Optional[Path] = None,
 ) -> Dict[bool, Dict[str, Any]]:
-    warnings.filterwarnings("ignore", category=FutureWarning)
     results = {}
     for use_duckdb in (False, True):
         folder = None
@@ -200,7 +198,6 @@ def test_aggregate_parity() -> None:
         DS_med <- median(DS_1 group by Id_g);
         DS_std <- stddev_pop(DS_1 group by Id_g);
     """
-    warnings.filterwarnings("ignore", category=FutureWarning)
     results = {}
     for use_duckdb in (False, True):
         results[use_duckdb] = run(
@@ -275,7 +272,6 @@ def test_domain_errors_parity(script: str, values: list, error_code: str) -> Non
     """Domain violations raise the same VTL error code in both engines (before
     #985 pandas crashed with raw ValueError/decimal.InvalidOperation and the
     Arrow fast path silently produced NaN)."""
-    warnings.filterwarnings("ignore", category=FutureWarning)
     df = pd.DataFrame({"Id_1": range(1, len(values) + 1), "Me_1": values})
     for use_duckdb in (False, True):
         with pytest.raises(RunTimeError) as ctx:
@@ -350,7 +346,6 @@ def test_integer_comparisons_stay_exact() -> None:
         DS_r <- DS_1[calc eq := Me_1 = Me_2, neq := Me_1 <> Me_2,
                      le := Me_1 <= Me_2, gt := Me_1 > Me_2];
     """
-    warnings.filterwarnings("ignore", category=FutureWarning)
     for use_duckdb in (False, True):
         result = run(
             script=script,
@@ -383,7 +378,6 @@ def test_integer_load_exactness() -> None:
             }
         ]
     }
-    warnings.filterwarnings("ignore", category=FutureWarning)
     csv_text = "Id_1,Me_1\n" + "".join(f"{i},{v}\n" for i, v in enumerate(big, start=1))
     for use_duckdb in (False, True):
         with TemporaryDirectory() as tmp:
@@ -405,7 +399,6 @@ def test_integer_load_exactness() -> None:
 
 
 def _run_both_multi(script, data_structures, datapoints_factory):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     results = {}
     for use_duckdb in (False, True):
         results[use_duckdb] = run(

@@ -1,6 +1,5 @@
 import json
 import os
-import warnings
 from pathlib import Path
 from typing import Any, Dict
 
@@ -96,7 +95,6 @@ error_param = [
 
 @pytest.mark.parametrize("code, expression", ds_param)
 def test_case_ds(request, load_input, load_reference, code, expression):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     if _use_duckdb_backend():
         base_path = request.node.get_closest_marker("input_path").args[0]
         import os
@@ -169,7 +167,6 @@ def _duckdb_load_error(request, code, expression):
 
 @pytest.mark.parametrize("code, expression, error_code", error_param)
 def test_errors(request, load_error, code, expression, error_code):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     reported = (
         _duckdb_load_error(request, code, expression) if _use_duckdb_backend() else load_error
     )

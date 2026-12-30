@@ -340,9 +340,7 @@ class Hierarchy(Operators.Operator):
     def generate_computed_data(computed_dict: Dict[str, DataFrame]) -> DataFrame:
         # Each data point keeps the rule that computed it (issue #1193)
         list_data = [data.assign(**{RULE: name}) for name, data in computed_dict.items()]
-        df = pd.concat(list_data, axis=0)
-        df.reset_index(drop=True, inplace=True)
-        return df
+        return pd.concat(list_data, axis=0, ignore_index=True)
 
     @classmethod
     def validate(
@@ -546,10 +544,9 @@ class Hierarchy(Operators.Operator):
                     original, viral_values, on=dataset.get_identifiers_names(), how="left"
                 )
             result.data = pd.concat([original, computed_data], axis=0, ignore_index=True)
-            result.data.drop_duplicates(
-                subset=dataset.get_identifiers_names(), keep="last", inplace=True
+            result.data = result.data.drop_duplicates(
+                subset=dataset.get_identifiers_names(), keep="last", ignore_index=True
             )
-            result.data.reset_index(drop=True, inplace=True)
 
         result.data = result.data[result.get_components_names()]
         result.enforce_dtypes()

@@ -137,6 +137,10 @@ pythonpath = ["src"]
 markers = [
     "input_path: directory where tests data files are stored"
 ]
+filterwarnings = [
+    "error::DeprecationWarning:vtlengine",
+    "error::FutureWarning:vtlengine",
+]
 
 [build-system]
 requires = ["scikit-build-core>=0.10", "pybind11>=2.12"]

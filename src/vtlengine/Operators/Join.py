@@ -416,7 +416,7 @@ class Join(Operator, metaclass=_ThreadReference):
                 else:
                     result.data = pd.DataFrame()
         if result.data is not None:
-            result.data.reset_index(drop=True, inplace=True)
+            result.data = result.data.reset_index(drop=True)
         return result
 
     @classmethod
@@ -697,7 +697,7 @@ class CrossJoin(Join):
                     }
                 )
         if result.data is not None:
-            result.data.reset_index(drop=True, inplace=True)
+            result.data = result.data.reset_index(drop=True)
         return result
 
     @classmethod
@@ -812,13 +812,12 @@ class Apply(Operator):
                 else component.name
             )
         components = {component.name: component for component in components.values()}
-        data.rename(
+        data = data.rename(
             columns={
                 column: column[len(prefix) :]
                 for column in data.columns
                 if column.startswith(prefix)
-            },
-            inplace=True,
+            }
         )
         return Dataset(name=name, components=components, data=data)
 

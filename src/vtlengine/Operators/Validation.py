@@ -331,7 +331,7 @@ class Check(Operator):
 
         if invalid:
             result.data = result.data[result.data["bool_var"] == False]
-            result.data.reset_index(drop=True, inplace=True)
+            result.data = result.data.reset_index(drop=True)
         result.data = result.data[result.get_components_names()]
         return result
 
@@ -459,7 +459,7 @@ class Validation(Operator):
         if output == "invalid":
             result.data = result.data[result.data["bool_var"] == False]
             result.data = result.data.drop(columns=["bool_var"])
-            result.data.reset_index(drop=True, inplace=True)
+            result.data = result.data.reset_index(drop=True)
         elif output == "all":
             result.data = result.data[result.get_identifiers_names() + validation_measures]
         else:  # output == 'all_measures'

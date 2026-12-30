@@ -1,7 +1,6 @@
 import itertools
 import json
 import os
-import warnings
 from pathlib import Path
 
 import pandas as pd
@@ -208,7 +207,6 @@ def get_test_files(dataPoints, dataStructures, dp_dir, param):
 
 @pytest.mark.parametrize("param", params if _use_duckdb_backend() else [])
 def test_reference_duckdb(input_datasets, reference_datasets, ast, param):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     reference_datasets = load_dataset(*reference_datasets, dp_dir=reference_dp_dir, param=param)
 
     vtl, ds, dp = get_test_files(*input_datasets, dp_dir=input_dp_dir, param=param)
@@ -228,7 +226,6 @@ def test_reference_duckdb(input_datasets, reference_datasets, ast, param):
 @pytest.mark.parametrize("param", params if _use_duckdb_backend() else [])
 def test_reference_defined_operators_duckdb(input_datasets, reference_datasets, param):
     """Run each reference-manual example via the user-defined-operator VTL variant."""
-    warnings.filterwarnings("ignore", category=FutureWarning)
     reference_datasets = load_dataset(*reference_datasets, dp_dir=reference_dp_dir, param=param)
 
     _, ds, dp = get_test_files(*input_datasets, dp_dir=input_dp_dir, param=param)
@@ -250,7 +247,6 @@ def test_reference_defined_operators_duckdb(input_datasets, reference_datasets, 
 # tests above only run in the DuckDB pass
 @pytest.mark.parametrize("param", params if not _use_duckdb_backend() else [])
 def test_reference(input_datasets, reference_datasets, ast, param, value_domains):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     input_datasets = load_dataset(*input_datasets, dp_dir=input_dp_dir, param=param)
     reference_datasets = load_dataset(*reference_datasets, dp_dir=reference_dp_dir, param=param)
     interpreter = InterpreterAnalyzer(input_datasets, value_domains=value_domains)
@@ -262,7 +258,6 @@ def test_reference(input_datasets, reference_datasets, ast, param, value_domains
 def test_reference_defined_operators(
     input_datasets, reference_datasets, ast_defined_operators, param, value_domains
 ):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     input_datasets = load_dataset(*input_datasets, dp_dir=input_dp_dir, param=param)
     reference_datasets = load_dataset(*reference_datasets, dp_dir=reference_dp_dir, param=param)
     interpreter = InterpreterAnalyzer(input_datasets, value_domains=value_domains)
@@ -272,7 +267,6 @@ def test_reference_defined_operators(
 
 @pytest.mark.parametrize("param", exceptions_tests if not _use_duckdb_backend() else [])
 def test_reference_exceptions(input_datasets, reference_datasets, ast, param):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     input_datasets = load_dataset(*input_datasets, dp_dir=input_dp_dir, param=param)
     interpreter = InterpreterAnalyzer(input_datasets)
     with pytest.raises(Exception, match="Operation not allowed for multimeasure Datasets"):

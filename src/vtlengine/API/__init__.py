@@ -60,7 +60,8 @@ from vtlengine.Interpreter import InterpreterAnalyzer
 from vtlengine.Model import Dataset, ExternalRoutine, Scalar, ValueDomain
 from vtlengine.Utils._recursion import recursion_headroom, with_recursion_headroom
 
-pd.options.mode.chained_assignment = None
+if int(pd.__version__.split(".")[0]) < 3:
+    pd.options.mode.chained_assignment = None
 
 
 def _extract_input_datasets(script: ScriptInput) -> List[str]:

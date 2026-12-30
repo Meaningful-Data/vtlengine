@@ -1,4 +1,3 @@
-import warnings
 from pathlib import Path
 
 import pytest
@@ -54,14 +53,12 @@ viral_param = [
 
 @pytest.mark.parametrize("code, expression", ds_param)
 def test_string_distance_ds(load_reference, input_paths, code, expression):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     result = run_expression(expression, input_paths)
     assert result == load_reference
 
 
 @pytest.mark.parametrize("code, expression", viral_param)
 def test_string_distance_viral(load_reference, input_paths, code, expression):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     result = run_expression(_VIRAL_RULE + expression, input_paths)
     assert result == load_reference
 

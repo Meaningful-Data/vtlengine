@@ -885,7 +885,7 @@ class InterpreterAnalyzer(ASTTemplate):
             return left.isna()
         # The value of the left operand that gives the result by itself
         decisive = op == OR
-        return left.fillna(not decisive).astype(bool) != decisive
+        return ~left.isin([decisive])
 
     def _visit_where_needed(self, node: AST.AST, needed: pd.Index, index: pd.Index) -> Any:
         """The operand node, computed only on the Data Points of needed, as a branch of an if,
@@ -2085,11 +2085,9 @@ class InterpreterAnalyzer(ASTTemplate):
             new_components[stripped] = comp
         result.components = new_components
         if result.data is not None:
-            result.data.rename(
-                columns={col: col[col.find("#") + 1 :] for col in result.data.columns},
-                inplace=True,
-            )
-            result.data.reset_index(drop=True, inplace=True)
+            result.data = result.data.rename(
+                columns={col: col[col.find("#") + 1 :] for col in result.data.columns}
+            ).reset_index(drop=True)
 
     @staticmethod
     def _check_join_aliases(node: AST.JoinOp) -> None:

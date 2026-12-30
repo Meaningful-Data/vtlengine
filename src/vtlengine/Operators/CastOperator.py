@@ -267,8 +267,8 @@ class Cast(Operator.Unary):
         )
 
         if original_measure.name != new_measure.name:
-            result_dataset.data.rename(
-                columns={original_measure.name: new_measure.name}, inplace=True
+            result_dataset.data = result_dataset.data.rename(
+                columns={original_measure.name: new_measure.name}
             )
         measure_data = result_dataset.data[new_measure.name]
         result_dataset.data[new_measure.name] = cls.cast_component(

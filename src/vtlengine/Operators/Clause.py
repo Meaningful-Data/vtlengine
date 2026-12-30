@@ -498,8 +498,7 @@ class Unpivot(Operator):
                 value_vars=dataset.get_measures_names(),
                 var_name=operands[0],
                 value_name="NEW_COLUMN",
-            )
-            result_dataset.data.rename(columns={"NEW_COLUMN": operands[1]}, inplace=True)
+            ).rename(columns={"NEW_COLUMN": operands[1]})
             # Drop rows only where the unpivoted measure is NULL (RM 7200); keep rows with
             # NULL viral attributes.
             result_dataset.data = result_dataset.data.dropna(subset=[operands[1]]).reset_index(
