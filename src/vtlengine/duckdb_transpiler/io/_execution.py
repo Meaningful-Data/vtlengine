@@ -555,7 +555,7 @@ def load_scheduled_datasets(
     conn: duckdb.DuckDBPyConnection,
     statement_num: int,
     ds_analysis: DatasetSchedule,
-    path_dict: Optional[Dict[str, Path]],
+    path_dict: Optional[Dict[str, Union[Path, str]]],
     dataframe_dict: Dict[str, pd.DataFrame],
     input_datasets: Dict[str, Dataset],
 ) -> None:
@@ -601,7 +601,7 @@ def load_scheduled_datasets(
 
 def validate_datapoints(
     conn: duckdb.DuckDBPyConnection,
-    path_dict: Optional[Dict[str, Path]],
+    path_dict: Optional[Dict[str, Union[Path, str]]],
     dataframe_dict: Dict[str, pd.DataFrame],
     input_datasets: Dict[str, Dataset],
 ) -> None:
@@ -814,7 +814,7 @@ def execute_queries(
     conn: duckdb.DuckDBPyConnection,
     queries: List[Tuple[str, str, bool]],
     ds_analysis: DatasetSchedule,
-    path_dict: Optional[Dict[str, Path]],
+    path_dict: Optional[Dict[str, Union[Path, str]]],
     dataframe_dict: Dict[str, pd.DataFrame],
     input_datasets: Dict[str, Dataset],
     output_datasets: Dict[str, Dataset],

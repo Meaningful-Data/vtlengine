@@ -375,6 +375,12 @@ centralised_messages = {
         "folder, such as an S3 URI without credentials, or without network access to install "
         "the httpfs extension.",
     },
+    "0-3-1-20": {
+        "message": "Could not read {file}: {error}",
+        "description": "Raised when the DuckDB engine cannot read a datapoints file given as an "
+        "S3 URI, such as one that does not exist, one without credentials, or without network "
+        "access to install the httpfs extension.",
+    },
     # Input validation errors for URL datapoints
     "0-1-3-8": {
         "message": "data_structures must be a file path or URL "

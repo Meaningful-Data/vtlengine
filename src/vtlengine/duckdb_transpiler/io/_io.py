@@ -7,9 +7,10 @@ This module contains the core load/save implementations to avoid circular import
 import csv
 import os
 import re
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Callable, Dict, Iterator, List, Literal, Optional, Sequence, Tuple, Union
 
 import duckdb
 import pandas as pd
@@ -23,6 +24,7 @@ from vtlengine.duckdb_transpiler.io._validation import (
     build_value_cast,
     check_extra_columns,
     check_missing_identifiers,
+    file_name,
     get_column_sql_type,
     handle_sdmx_columns,
     map_duckdb_error,
@@ -208,7 +210,7 @@ def _cast_probe(
 
 def _detect_csv_format(
     conn: duckdb.DuckDBPyConnection,
-    csv_path: Path,
+    csv_path: Union[Path, str],
     expected_columns: Optional[List[str]] = None,
 ) -> str:
     """Detect CSV delimiter, quote and escape using sniff_csv.
@@ -219,7 +221,7 @@ def _detect_csv_format(
     Fast path: if every name in ``expected_columns`` appears in the header parsed
     with the default ``,`` delimiter, skip the costly ``sniff_csv`` round-trips.
     """
-    if expected_columns:
+    if expected_columns and isinstance(csv_path, Path):
         try:
             with open(csv_path, newline="", encoding="utf-8-sig") as f:
                 reader = csv.reader(f, delimiter=",")
@@ -274,13 +276,44 @@ def _detect_csv_format(
     return ", ".join(fmt_parts)
 
 
+@contextmanager
+def _s3_read_errors(path: Union[Path, str]) -> Iterator[None]:
+    """A DuckDB error reading an S3 file, such as one that does not exist, no credentials or
+    no network to install httpfs, raises 0-3-1-20, as one writing an S3 file raises 0-3-1-19."""
+    try:
+        yield
+    except duckdb.Error as error:
+        if not is_s3_uri(path):
+            raise
+        raise DataLoadError("0-3-1-20", file=path, error=str(error).splitlines()[0]) from error
+
+
+def _csv_header(
+    conn: duckdb.DuckDBPyConnection, file_path: Union[Path, str], delimiter: str
+) -> List[str]:
+    """The column names in the first line of a CSV file, of an S3 URI read through DuckDB."""
+    if isinstance(file_path, Path):
+        try:
+            with open(file_path, newline="", encoding="utf-8-sig") as f:
+                return next(csv.reader(f, delimiter=delimiter), [])
+        except UnicodeDecodeError:
+            raise InputValidationException(code="0-1-2-5", file=file_path.name) from None
+    with _s3_read_errors(file_path):
+        row = conn.execute(
+            f"SELECT * FROM read_csv('{file_path}', header=false, all_varchar=true, "
+            f"delim='{delimiter}') LIMIT 1"
+        ).fetchone()
+    return ["" if value is None else value for value in row] if row else []
+
+
 def _read_parquet_columns(
     conn: duckdb.DuckDBPyConnection,
-    file_path: Path,
+    file_path: Union[Path, str],
 ) -> Tuple[List[str], Dict[str, str]]:
     """Read the column list and column types of a parquet file via a zero-row scan."""
-    rel = conn.sql(f"SELECT * FROM read_parquet('{file_path}') LIMIT 0")
-    return list(rel.columns), {name: str(t) for name, t in zip(rel.columns, rel.types)}
+    with _s3_read_errors(file_path):
+        rel = conn.sql(f"SELECT * FROM read_parquet('{file_path}') LIMIT 0")
+        return list(rel.columns), {name: str(t) for name, t in zip(rel.columns, rel.types)}
 
 
 # A Date value writes its time after the date, with the month and the day allowed to be
@@ -290,7 +323,7 @@ _SQL_DATE_WITH_TIME = r"^\d{4}-\d{1,2}-\d{1,2}[T ]"
 
 def _parquet_date_type_overrides(
     conn: duckdb.DuckDBPyConnection,
-    file_path: Path,
+    file_path: Union[Path, str],
     components: Dict[str, Component],
     column_types: Dict[str, str],
 ) -> Dict[str, str]:
@@ -360,11 +393,13 @@ def load_datapoints_duckdb(
         return _create_empty_table(conn, components, dataset_name)
 
     # A path that does not exist names data that never arrived, which validate_input_path
-    # reports; only the absence of a path at all is an empty dataset (issue #1061).
-    file_path = Path(file_path) if isinstance(file_path, str) else file_path
-    validate_input_path(file_path)
+    # reports; only the absence of a path at all is an empty dataset (issue #1061). An S3 URI
+    # is handed to DuckDB as written.
+    if not is_s3_uri(file_path):
+        file_path = Path(file_path)
+        validate_input_path(file_path)
 
-    if file_path.suffix.lower() == ".parquet":
+    if Path(file_name(file_path)).suffix.lower() == ".parquet":
         return _load_parquet(conn, components, dataset_name, file_path)
 
     # Get identifier columns (needed for duplicate validation)
@@ -387,15 +422,10 @@ def load_datapoints_duckdb(
         _sniffed_fmt = _detect_csv_format(conn, file_path, expected_columns=list(components.keys()))
 
         sniffed_delim = _sniffed_fmt.split("'")[1] if "delim=" in _sniffed_fmt else ","
-        try:
-            with open(file_path, newline="", encoding="utf-8-sig") as f:
-                reader = csv.reader(f, delimiter=sniffed_delim)
-                csv_columns = next(reader, [])
-        except UnicodeDecodeError:
-            raise InputValidationException(code="0-1-2-5", file=Path(file_path).name) from None
+        csv_columns = _csv_header(conn, file_path, sniffed_delim)
 
         if not csv_columns:
-            raise InputValidationException(code="0-1-1-17", file=file_path.name)
+            raise InputValidationException(code="0-1-1-17", file=file_name(file_path))
 
         if len(set(csv_columns)) != len(csv_columns):
             duplicates = list({item for item in csv_columns if csv_columns.count(item) > 1})
@@ -496,7 +526,7 @@ def _load_parquet(
     conn: duckdb.DuckDBPyConnection,
     components: Dict[str, Component],
     dataset_name: str,
-    file_path: Path,
+    file_path: Union[Path, str],
 ) -> duckdb.DuckDBPyRelation:
     """Load a Parquet file into a DuckDB table via read_parquet."""
     id_columns = [n for n, c in components.items() if c.role == Role.IDENTIFIER]
@@ -663,20 +693,26 @@ def save_scalars_duckdb(
 DATAPOINT_SUFFIXES = (".csv", ".xml", ".parquet")
 
 
-def _as_datapoint_path(value: Any) -> Path:
-    """The Path a datapoint input stands for. Anything else, such as a DataFrame in a list,
-    is rejected with 0-1-1-2, as the pandas engine rejects it (issue #1349)."""
+def _as_datapoint_path(value: Any) -> Union[Path, str]:
+    """The Path a datapoint input stands for, or the S3 URI as written, which DuckDB reads
+    through httpfs. Anything else, such as a DataFrame in a list, is rejected with 0-1-1-2, as
+    the pandas engine rejects it (issue #1349)."""
     if not isinstance(value, (str, Path)):
         raise InputValidationException(code="0-1-1-2", input=value, message="Input must be a Path")
+    if is_s3_uri(value):
+        return value
     return Path(value) if isinstance(value, str) else value
 
 
-def _datapoint_files(path: Path) -> List[Path]:
+def _datapoint_files(path: Union[Path, str]) -> Sequence[Union[Path, str]]:
     """The files a datapoint path stands for.
 
     A path that does not exist is rejected rather than read as no data at all, and a
-    directory stands for the datapoint files in it, as the pandas engine reads them.
+    directory stands for the datapoint files in it, as the pandas engine reads them. An S3
+    URI stands for the one file DuckDB reads.
     """
+    if isinstance(path, str):
+        return [path]
     if not path.exists():
         raise DataLoadError(code="0-3-1-1", file=path)
     if not path.is_dir():
@@ -723,7 +759,7 @@ def _sdmx_dataframe(
 def extract_datapoint_paths(
     datapoints: Optional[DatapointsInput],
     input_datasets: Dict[str, Dataset],
-) -> Tuple[Optional[Dict[str, Path]], Dict[str, pd.DataFrame]]:
+) -> Tuple[Optional[Dict[str, Union[Path, str]]], Dict[str, pd.DataFrame]]:
     """
     Extract CSV paths and DataFrames from datapoints without pandas validation.
 
@@ -749,16 +785,17 @@ def extract_datapoint_paths(
     if datapoints is None:
         return None, {}
 
-    path_dict: Dict[str, Path] = {}
+    path_dict: Dict[str, Union[Path, str]] = {}
     df_dict: Dict[str, pd.DataFrame] = {}
 
-    def add_path(path: Path, name: Optional[str]) -> None:
-        """Resolve one file to the dataset it holds."""
-        loaded = _sdmx_dataframe(path, name, input_datasets)
+    def add_path(path: Union[Path, str], name: Optional[str]) -> None:
+        """Resolve one file to the dataset it holds. An S3 URI is a CSV or Parquet file that
+        DuckDB reads, named after the file."""
+        loaded = None if isinstance(path, str) else _sdmx_dataframe(path, name, input_datasets)
         if loaded is not None:
             df_dict[loaded[0]] = loaded[1]
             return
-        resolved = name or path.stem
+        resolved = name or Path(file_name(path)).stem
         if resolved not in input_datasets:
             raise InputValidationException(code="0-1-2-9", name=resolved)
         path_dict[resolved] = path
@@ -783,7 +820,8 @@ def extract_datapoint_paths(
             # A dictionary names one file per dataset, so a directory is no more a
             # datapoint file here than a missing path is, as the pandas engine reads it.
             path = _as_datapoint_path(value)
-            validate_input_path(path)
+            if isinstance(path, Path):
+                validate_input_path(path)
             add_path(path, name)
         return path_dict if path_dict else None, df_dict
 
