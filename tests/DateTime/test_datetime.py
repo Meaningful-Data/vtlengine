@@ -1,4 +1,3 @@
-import warnings
 from typing import Any, List
 
 import pandas as pd
@@ -659,7 +658,6 @@ def test_check_max_date_none():
 
 @pytest.mark.parametrize("text, reference", scalar_time_params)
 def test_unary_time_scalar_datetime(text, reference):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     result = _run_scalar(expression)
     assert result["DS_r"].value == reference
@@ -668,7 +666,6 @@ def test_unary_time_scalar_datetime(text, reference):
 
 @pytest.mark.parametrize("text, reference", datediff_params)
 def test_datediff_datetime(text, reference):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     result = _run_scalar(expression)
     assert result["DS_r"].value == reference
@@ -677,7 +674,6 @@ def test_datediff_datetime(text, reference):
 
 @pytest.mark.parametrize("text, reference", dateadd_params)
 def test_dateadd_datetime(text, reference):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     result = _run_scalar(expression)
     assert result["DS_r"].value == reference
@@ -1035,7 +1031,6 @@ def test_fill_time_series_period(lim_method, Id_1, Id_2, Me_1, exp_Id_1, exp_Id_
 
 @pytest.mark.parametrize("args, expected", time_agg_scalar_params)
 def test_time_agg_scalar_datetime(args, expected):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := time_agg({args});"
     result = _run_scalar(expression)
     assert result["DS_r"].value == expected

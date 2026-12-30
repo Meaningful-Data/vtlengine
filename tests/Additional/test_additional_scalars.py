@@ -1,4 +1,3 @@
-import warnings
 from pathlib import Path
 
 import pandas as pd
@@ -31,8 +30,6 @@ class AdditionalScalarsTests(TestHelper):
     filepath_out_csv = base_path / "data" / "DataSet" / "output"
 
     ds_input_prefix = "DS_"
-
-    warnings.filterwarnings("ignore", category=FutureWarning)
 
 
 string_params = [
@@ -321,7 +318,6 @@ params_filter_operations = [
 
 @pytest.mark.parametrize("text, reference", string_params)
 def test_string_operators(text, reference):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     result = _run_scalar(expression)
     assert result["DS_r"].value == reference
@@ -330,7 +326,6 @@ def test_string_operators(text, reference):
 
 @pytest.mark.parametrize("text, reference", instr_op_params)
 def test_instr_op_test(text, reference):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     result = _run_scalar(expression)
     assert result["DS_r"].value == reference
@@ -339,7 +334,6 @@ def test_instr_op_test(text, reference):
 
 @pytest.mark.parametrize("text, exception_message", string_exception_param)
 def test_exception_string_op(text, exception_message):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     with pytest.raises(SemanticError, match=f".*{exception_message}"):
         _run_scalar(expression)
@@ -347,7 +341,6 @@ def test_exception_string_op(text, exception_message):
 
 @pytest.mark.parametrize("text, reference", numeric_params)
 def test_numeric_operators(text, reference):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     # DuckDB's log() implementation differs from Python math.log() at the last ULP
     if _use_duckdb_backend() and text in ("log(1024, 10)", "log(0.5, 6)"):
         pytest.skip("DuckDB log() differs from Python math.log() implementation")
@@ -362,7 +355,6 @@ def test_numeric_operators(text, reference):
 
 @pytest.mark.parametrize("text, exception_message", numeric_exception_param)
 def test_exception_numeric_op(text, exception_message):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     with pytest.raises(RunTimeError, match=exception_message):
         _run_scalar(expression)
@@ -370,7 +362,6 @@ def test_exception_numeric_op(text, exception_message):
 
 @pytest.mark.parametrize("code, text", ds_param)
 def test_datasets_params(code, text):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     AdditionalScalarsTests.BaseTest(
         code=code,
@@ -382,7 +373,6 @@ def test_datasets_params(code, text):
 
 @pytest.mark.parametrize("text, reference", boolean_params)
 def test_bool_op_test(text, reference):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     result = _run_scalar(expression)
     assert result["DS_r"].value == reference
@@ -390,7 +380,6 @@ def test_bool_op_test(text, reference):
 
 @pytest.mark.parametrize("text, reference", comparison_params)
 def test_comp_op_test(text, reference):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     result = _run_scalar(expression)
     assert result["DS_r"].value == reference

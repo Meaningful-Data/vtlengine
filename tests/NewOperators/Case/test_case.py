@@ -1,4 +1,3 @@
-import warnings
 from pathlib import Path
 
 import pytest
@@ -83,14 +82,12 @@ error_param = [
 
 @pytest.mark.parametrize("code, expression", ds_param)
 def test_case_ds(load_reference, input_paths, code, expression):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     result = run_expression(expression, input_paths)
     assert result == load_reference
 
 
 @pytest.mark.parametrize("code, expression, error_code", error_param)
 def test_errors(input_paths, code, expression, error_code):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     with pytest.raises(SemanticError) as context:
         run_expression(expression, input_paths)
     result = error_code == str(context.value.args[1])

@@ -13,7 +13,6 @@ Naming conventions:
 """
 
 import time
-import warnings
 from typing import Dict, Tuple
 
 import pandas as pd
@@ -84,7 +83,6 @@ def _nested(function: str, n: int, inner: str, *args: str) -> str:
 
 
 def _run(script: str, use_duckdb: bool) -> Dict[str, object]:
-    warnings.filterwarnings("ignore", category=FutureWarning)
     return run(
         script=script,
         data_structures=DATA_STRUCTURES,

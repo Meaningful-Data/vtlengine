@@ -12,7 +12,7 @@ from vtlengine.DataTypes import Boolean, Number
 from vtlengine.Exceptions import RunTimeError
 from vtlengine.Model import Component, DataComponent, Dataset, Role
 from vtlengine.Utils.__Virtual_Assets import VirtualCounter
-from vtlengine.Utils._dataframe import merge_frames
+from vtlengine.Utils._dataframe import concat_frames, merge_frames
 from vtlengine.Utils._number_config import (
     numbers_are_equal,
     numbers_are_greater_equal,
@@ -340,9 +340,7 @@ class Hierarchy(Operators.Operator):
     def generate_computed_data(computed_dict: Dict[str, DataFrame]) -> DataFrame:
         # Each data point keeps the rule that computed it (issue #1193)
         list_data = [data.assign(**{RULE: name}) for name, data in computed_dict.items()]
-        df = pd.concat(list_data, axis=0)
-        df.reset_index(drop=True, inplace=True)
-        return df
+        return concat_frames(list_data, axis=0, ignore_index=True)
 
     @classmethod
     def validate(
@@ -410,14 +408,14 @@ class Hierarchy(Operators.Operator):
                     )
             if not child_frames:
                 continue
-            combined = pd.concat(child_frames, ignore_index=True)
+            combined = concat_frames(child_frames, ignore_index=True)
             if other_ids:
                 # A missing child data point contributes a null attribute value to the
                 # combination (issue #969): left-join every child onto the node's group
                 # universe so the propagation rule sees one value per child and group.
                 groups = combined[other_ids].drop_duplicates()
                 padded = [merge_frames(groups, cf, on=other_ids, how="left") for cf in child_frames]
-                combined = pd.concat(padded, ignore_index=True)
+                combined = concat_frames(padded, ignore_index=True)
                 grouped = combined.groupby(other_ids, sort=False)
                 agg = {
                     va: (lambda vals, c=viral_components[va]: registry.resolve_group(c, list(vals)))
@@ -449,7 +447,7 @@ class Hierarchy(Operators.Operator):
             if node in node_viral:
                 # A later rule combines the values of the last rule that computed the node
                 # for a group, the rule whose measure it reads (issue #1193)
-                both = pd.concat([node_viral[node], nv], ignore_index=True)
+                both = concat_frames([node_viral[node], nv], ignore_index=True)
                 node_viral[node] = (
                     both.drop_duplicates(subset=other_ids, keep="last")
                     if other_ids
@@ -463,7 +461,7 @@ class Hierarchy(Operators.Operator):
             tagged_frames.append(tagged)
         if not tagged_frames:
             return None
-        return pd.concat(tagged_frames, ignore_index=True)
+        return concat_frames(tagged_frames, ignore_index=True)
 
     @classmethod
     def evaluate(
@@ -545,11 +543,10 @@ class Hierarchy(Operators.Operator):
                 original = merge_frames(
                     original, viral_values, on=dataset.get_identifiers_names(), how="left"
                 )
-            result.data = pd.concat([original, computed_data], axis=0, ignore_index=True)
-            result.data.drop_duplicates(
-                subset=dataset.get_identifiers_names(), keep="last", inplace=True
+            result.data = concat_frames([original, computed_data], axis=0, ignore_index=True)
+            result.data = result.data.drop_duplicates(
+                subset=dataset.get_identifiers_names(), keep="last", ignore_index=True
             )
-            result.data.reset_index(drop=True, inplace=True)
 
         result.data = result.data[result.get_components_names()]
         result.enforce_dtypes()

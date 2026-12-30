@@ -1,6 +1,5 @@
 import json
 import os
-import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 from unittest import TestCase
@@ -201,7 +200,6 @@ class TestHelper(TestCase):
         only_semantic=False,
         skip_value_domain_checks: bool = False,
     ):
-        warnings.filterwarnings("ignore", category=FutureWarning)
         if text is None:
             text = cls.LoadVTL(code)
         value_domains = None if vd_names is None else cls.LoadValueDomains(vd_names)
@@ -397,7 +395,6 @@ class TestHelper(TestCase):
         skip_value_domain_checks: bool = False,
     ):
         # Data Loading.--------------------------------------------------------
-        warnings.filterwarnings("ignore", category=FutureWarning)
         if text is None:
             text = cls.LoadVTL(code)
 

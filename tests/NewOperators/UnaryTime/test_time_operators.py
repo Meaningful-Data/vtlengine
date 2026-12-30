@@ -1,4 +1,3 @@
-import warnings
 from pathlib import Path
 
 import pytest
@@ -64,7 +63,6 @@ scalar_time_error_params = [
 
 @pytest.mark.parametrize("text, reference", scalar_time_params)
 def test_unary_time_scalar(text, reference):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     result = run_scalar_expression(expression)
     assert result["DS_r"].value == reference
@@ -73,14 +71,12 @@ def test_unary_time_scalar(text, reference):
 
 @pytest.mark.parametrize("code, expression", ds_param)
 def test_unary_time_ds(load_reference, input_paths, code, expression):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     result = run_expression(expression, input_paths)
     assert result == load_reference
 
 
 @pytest.mark.parametrize("code, expression, type_error, error_code", error_param)
 def test_errors_ds(input_paths, code, expression, type_error, error_code):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     with pytest.raises(type_error) as context:
         run_expression(expression, input_paths)
     result = error_code == str(context.value.args[1])
@@ -91,7 +87,6 @@ def test_errors_ds(input_paths, code, expression, type_error, error_code):
 
 @pytest.mark.parametrize("text, exception_type, exception_message", scalar_time_error_params)
 def test_errors_time_scalar(text, exception_type, exception_message):
-    warnings.filterwarnings("ignore", category=FutureWarning)
     expression = f"DS_r := {text};"
     with pytest.raises(exception_type, match=f".*{exception_message}"):
         run_scalar_expression(expression)

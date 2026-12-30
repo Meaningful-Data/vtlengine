@@ -9,7 +9,6 @@ This module tests:
 
 import json
 import tempfile
-import warnings
 from pathlib import Path
 
 import pandas as pd
@@ -55,7 +54,6 @@ class SDMXTestHelper(TestHelper):
     filepath_out_json = base_path / "data" / "DataStructure" / "output"
     filepath_out_csv = base_path / "data" / "DataSet" / "output"
     ds_input_prefix = "DS_"
-    warnings.filterwarnings("ignore", category=FutureWarning)
 
 
 # =============================================================================

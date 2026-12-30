@@ -30,7 +30,7 @@ from vtlengine.Operators import (
     to_time,
 )
 from vtlengine.Utils.__Virtual_Assets import VirtualCounter
-from vtlengine.Utils._dataframe import merge_frames
+from vtlengine.Utils._dataframe import concat_frames, merge_frames
 from vtlengine.ViralPropagation import (
     apply_viral_return_types,
     combined_viral_components,
@@ -260,12 +260,13 @@ class If(Operator):
         if condition.data is None:
             return pd.Series()
 
-        cond = condition.data.fillna(False).astype("bool[pyarrow]")
+        cond = condition.data.astype("bool[pyarrow]").fillna(False)
         t_base = component_assign(cond, true_branch)
         f_base = component_assign(~cond, false_branch)
         # In the order of the Data Points, not the then part first: the operator that takes
         # the result pairs its values with another operand by position (issue #1314)
-        return pd.concat([t_base, f_base]).reindex(cond.index)
+        parts = [part for part in (t_base, f_base) if len(part)] or [t_base, f_base]
+        return pd.concat(parts).reindex(cond.index)
 
     @classmethod
     def dataset_level_evaluation(
@@ -287,7 +288,7 @@ class If(Operator):
         # must not be mutated: popping the measure out of it broke every statement
         # that read the condition dataset afterwards (issue #1024).
         cond = condition.data[ids].copy()
-        cond[COND_COL] = condition.data[cond_measure].fillna(False).astype("bool[pyarrow]")
+        cond[COND_COL] = condition.data[cond_measure].astype("bool[pyarrow]").fillna(False)
 
         t_base = dataset_assign(cond[cond[COND_COL]], true_branch, ids, measures)
         f_base = dataset_assign(cond[~cond[COND_COL]], false_branch, ids, measures)
@@ -304,7 +305,7 @@ class If(Operator):
         # The parts hold different Data Points, so the result is their union, in the order of
         # the Identifiers. An outer merge on all the columns also compared the Measures, and
         # failed when one part held 0.0 and the other -0.0 (issue #1314)
-        data = pd.concat([t_base, f_base], ignore_index=True).drop(columns=COND_COL)
+        data = concat_frames([t_base, f_base], ignore_index=True).drop(columns=COND_COL)
         result.data = data.sort_values(ids, ignore_index=True)
         _combine_viral_attributes(result, [true_branch, false_branch])
 
@@ -634,7 +635,7 @@ class Case(Operator):
             if conditions[i].data is None:
                 # No Data Point is left for this condition, so it was not computed (#1314)
                 continue
-            case = conditions[i].data[conditions[i].data.fillna(False).astype("bool[pyarrow]")]
+            case = conditions[i].data[conditions[i].data.astype("bool[pyarrow]").fillna(False)]
             case_result = component_assign(case, thenOps[i])
             result = result.reindex(result.index.union(case.index))
             result.loc[case.index] = case_result
@@ -661,7 +662,7 @@ class Case(Operator):
             case = case[ids + [COND_COL]]
             # A Boolean mask, as in a Data Set if: indexing with the empty object column of an
             # if or a case without Data Points selected no column instead (issue #1314)
-            case = case[case[COND_COL].fillna(False).astype("bool[pyarrow]")]
+            case = case[case[COND_COL].astype("bool[pyarrow]").fillna(False)]
             keys = pd.MultiIndex.from_frame(case[ids])
             parts.append(
                 dataset_assign(case[keys.isin(first) & ~keys.isin(taken)], thenOp, ids, measures)
@@ -673,7 +674,7 @@ class Case(Operator):
         else_cond = else_cond[~pd.MultiIndex.from_frame(else_cond[ids]).isin(taken)]
         parts.append(dataset_assign(else_cond, elseOp, ids, measures))
 
-        result.data = pd.concat(parts, ignore_index=True).drop(columns=COND_COL)
+        result.data = concat_frames(parts, ignore_index=True).drop(columns=COND_COL)
         for comp in result.get_measures():
             if comp.data_type is String:
                 result.data[comp.name] = to_strings(result.data[comp.name])

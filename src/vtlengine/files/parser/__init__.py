@@ -113,15 +113,14 @@ def _sanitize_pandas_columns(
         and data.columns[0] == "DATAFLOW"
         and "DATAFLOW" not in components
     ):
-        data.drop(columns=["DATAFLOW"], inplace=True)
+        data = data.drop(columns=["DATAFLOW"])
     if "STRUCTURE" in data.columns and data.columns[0] == "STRUCTURE":
         if "STRUCTURE" not in components:
-            data.drop(columns=["STRUCTURE"], inplace=True)
+            data = data.drop(columns=["STRUCTURE"])
         if "STRUCTURE_ID" in data.columns:
-            data.drop(columns=["STRUCTURE_ID"], inplace=True)
+            data = data.drop(columns=["STRUCTURE_ID"])
         if "ACTION" in data.columns:
-            data = data[data["ACTION"] != "D"]
-            data.drop(columns=["ACTION"], inplace=True)
+            data = data[data["ACTION"] != "D"].drop(columns=["ACTION"])
 
     # Validate identifiers
     comp_names = set([c.name for c in components.values() if c.role == Role.IDENTIFIER])
@@ -294,8 +293,6 @@ def _check_value_domain(element: Union[Component, Scalar], values: Any) -> None:
 def _validate_pandas(
     components: Dict[str, Component], data: pd.DataFrame, dataset_name: str
 ) -> pd.DataFrame:
-    warnings.filterwarnings("ignore", category=FutureWarning)
-
     # The DataFrame belongs to the caller: work on a shallow copy so the label
     # normalization, the columns added for missing components and the value
     # replacements below never reach it. No data is copied; every step that changes
@@ -329,8 +326,6 @@ def _validate_pandas(
     for comp_name, comp in components.items():
         if comp.data_type != String and comp_name in data.columns:
             data[comp_name] = data[comp_name].replace("", pd.NA)
-
-    data = data.fillna(value=pd.NA)
 
     # Checking data types on all data types
     comp_name = ""

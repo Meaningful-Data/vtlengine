@@ -1,4 +1,3 @@
-import warnings
 from pathlib import Path
 
 import pytest
@@ -822,7 +821,6 @@ class TestCastInterpreter:
 
     @staticmethod
     def _execute_expression(expr: str) -> Scalar:
-        warnings.filterwarnings("ignore", category=FutureWarning)
         expression = f"DS_r := {expr};"
         result = run(
             script=expression,

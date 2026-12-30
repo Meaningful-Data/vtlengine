@@ -259,18 +259,17 @@ def _sanitize_sdmx_columns(
         and data.columns[0] == "DATAFLOW"
         and "DATAFLOW" not in components
     ):
-        data.drop(columns=["DATAFLOW"], inplace=True)
+        data = data.drop(columns=["DATAFLOW"])
 
     # Remove STRUCTURE-related columns if present
     if "STRUCTURE" in data.columns and data.columns[0] == "STRUCTURE":
         if "STRUCTURE" not in components:
-            data.drop(columns=["STRUCTURE"], inplace=True)
+            data = data.drop(columns=["STRUCTURE"])
         if "STRUCTURE_ID" in data.columns:
-            data.drop(columns=["STRUCTURE_ID"], inplace=True)
+            data = data.drop(columns=["STRUCTURE_ID"])
         # Handle ACTION column - remove deleted rows
         if "ACTION" in data.columns:
-            data = data[data["ACTION"] != "D"]
-            data.drop(columns=["ACTION"], inplace=True)
+            data = data[data["ACTION"] != "D"].drop(columns=["ACTION"])
 
     data = drop_undefined_columns(data, components)
 
