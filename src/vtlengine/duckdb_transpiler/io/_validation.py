@@ -10,7 +10,7 @@ This module contains:
 
 import re
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Union
 
 import duckdb
 
@@ -391,6 +391,11 @@ def validate_value_domains(
 # =============================================================================
 
 
+def file_name(path: Union[Path, str]) -> str:
+    """The name of a datapoints file: the last part of an S3 URI, which is kept as written."""
+    return path.name if isinstance(path, Path) else path.rsplit("/", 1)[-1]
+
+
 def validate_input_path(file_path: Path) -> None:
     """Validate that the input file exists."""
     if not file_path.exists() or not file_path.is_file():
@@ -756,7 +761,7 @@ def check_extra_columns(
 def check_missing_identifiers(
     id_columns: List[str],
     keep_columns: List[str],
-    csv_path: Path,
+    csv_path: Union[Path, str],
 ) -> None:
     """Check if required identifier columns are present in CSV."""
     missing_ids = set(id_columns) - set(keep_columns)
@@ -764,5 +769,5 @@ def check_missing_identifiers(
         raise InputValidationException(
             code="0-1-1-8",
             ids=", ".join(missing_ids),
-            file=str(csv_path.name),
+            file=file_name(csv_path),
         )
